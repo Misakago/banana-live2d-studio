@@ -17,6 +17,15 @@ interface CalibrationOffsets {
 const WASM_LOCAL = './mediapipe/wasm';
 const MODEL_LOCAL = './mediapipe/face_landmarker.task';
 
+/** Apply facial motion without replacing the torso pose with inferred body angles. */
+export function applyFaceTrackingParams(working: ParamValues, tracked: Partial<ParamValues>): void {
+  const { ParamBodyAngleX, ParamBodyAngleY, ParamBodyAngleZ } = working;
+  Object.assign(working, tracked);
+  working.ParamBodyAngleX = ParamBodyAngleX;
+  working.ParamBodyAngleY = ParamBodyAngleY;
+  working.ParamBodyAngleZ = ParamBodyAngleZ;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }

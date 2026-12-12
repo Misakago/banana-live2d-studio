@@ -210,16 +210,21 @@ export function mirrorParams(src: ParamValues, out: ParamValues): ParamValues {
   return out;
 }
 
-/**
- * In cursor-follow mode every actor should look at the pointer from where it stands. `shift` is
- * the actor's horizontal stage position in clip units; the gains match the cursor mapping in App.
- */
+const CURSOR_YAW = 24;
+const CURSOR_GAZE_X = 0.88;
+
+/** Studio and the pet follow the cursor without overriding posed arms, torso or head roll. */
+export function applyCursorLook(params: ParamValues, x: number, y: number): void {
+  params.ParamAngleX = x * CURSOR_YAW;
+  params.ParamAngleY = y * 18;
+  params.ParamEyeBallX = x * CURSOR_GAZE_X;
+  params.ParamEyeBallY = y * 0.75;
+}
+
+/** Adjust a shared cursor frame for the actor's horizontal stage position in clip units. */
 export function applyLookShift(params: ParamValues, shift: number): void {
   if (shift === 0) return;
   const s = clampCastValue(-shift, -1, 1);
-  params.ParamAngleX = clampCastValue(params.ParamAngleX + s * 24, -30, 30);
-  params.ParamAngleZ = clampCastValue(params.ParamAngleZ + s * -7.5, -30, 30);
-  params.ParamBodyAngleX = clampCastValue(params.ParamBodyAngleX + s * 9.5, -15, 15);
-  params.ParamBodyAngleZ = clampCastValue(params.ParamBodyAngleZ + s * -5.5, -10, 10);
-  params.ParamEyeBallX = clampCastValue(params.ParamEyeBallX + s * 0.88, -1, 1);
+  params.ParamAngleX = clampCastValue(params.ParamAngleX + s * CURSOR_YAW, -30, 30);
+  params.ParamEyeBallX = clampCastValue(params.ParamEyeBallX + s * CURSOR_GAZE_X, -1, 1);
 }

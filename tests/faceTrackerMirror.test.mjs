@@ -2,11 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WebcamFaceTracker,
+  applyFaceTrackingParams,
   mapWebcamHeadAngles,
   matrixToEulerDeg,
 } from '../src/engine/faceTracker.ts';
 import { IPhoneVtsTracker } from '../src/engine/iphoneTracker.ts';
-import { createDefaultTrackingConfig } from '../src/types/live2d.ts';
+import { createDefaultParams, createDefaultTrackingConfig } from '../src/types/live2d.ts';
+
+test('applyFaceTrackingParams keeps the posed torso through a turn, blink and mouth movement', () => {
+  const torso = { ParamBodyAngleX: -7, ParamBodyAngleY: 4, ParamBodyAngleZ: 6 };
+  const pose = { ...createDefaultParams(), ...torso };
+  const face = {
+    ParamAngleX: 21, ParamAngleY: -8, ParamAngleZ: 5,
+    ParamEyeLOpen: 0, ParamEyeROpen: 0.85, ParamEyeBallX: 0.4,
+    ParamMouthOpenY: 0.7, ParamMouthX: -0.3,
+  };
+  const tracked = Object.freeze({
+    ...face, ParamBodyAngleX: 8, ParamBodyAngleY: -2, ParamBodyAngleZ: -4,
+  });
+
+  applyFaceTrackingParams(pose, tracked);
+  assert.deepEqual(pose, { ...createDefaultParams(), ...torso, ...face });
+
+  // A partial frame should release the blink and close the mouth without resetting the turn.
+  const release = { ParamEyeLOpen: 1, ParamMouthOpenY: 0 };
+  applyFaceTrackingParams(pose, release);
+  assert.deepEqual(pose, { ...createDefaultParams(), ...torso, ...face, ...release });
+});
 
 /**
  * Build a 4x4 column-major rotation + translation matrix R = Rz(roll) * Ry(yaw) * Rx(pitch),

@@ -31,8 +31,9 @@ import {
 } from './types/petBridge';
 import { Live2DPhysicsEngine } from './engine/physics';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
-import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
+import { applyFaceTrackingParams, AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { AgentDriverEngine } from './engine/agentDriver';
+import { applyCursorLook } from './stage/castCore';
 import { PetBridgeSocket } from './bridge/petBridgeClient';
 import { useI18n } from './i18n/translations';
 
@@ -752,7 +753,7 @@ export function PetApp() {
         if (tracked && tel.faceDetected) {
           allowAutoBlink = false;
           faceApplied = true;
-          Object.assign(working, tracked);
+          applyFaceTrackingParams(working, tracked);
         }
         telemetryAccum += dt;
         if (telemetryAccum >= 0.066) {
@@ -799,19 +800,7 @@ export function PetApp() {
             cursorTargetRef.current.y,
             cAlpha
           );
-          const cx = cursorSmoothRef.current.x;
-          const cy = cursorSmoothRef.current.y;
-
-          working.ParamAngleX = cx * 24;
-          working.ParamAngleY = cy * 18;
-          working.ParamAngleZ = cx * -7.5;
-          working.ParamBodyAngleX = cx * 9.5;
-          working.ParamBodyAngleY = cy * 4.5;
-          working.ParamBodyAngleZ = cx * -5.5;
-          working.ParamEyeBallX = cx * 0.88;
-          working.ParamEyeBallY = cy * 0.75;
-          working.ParamArmL = -cx * 0.14 + cy * 0.08;
-          working.ParamArmR = cx * 0.14 + cy * 0.08;
+          applyCursorLook(working, cursorSmoothRef.current.x, cursorSmoothRef.current.y);
         }
       }
 

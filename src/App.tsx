@@ -63,7 +63,7 @@ import {
 } from './bridge/miniStagePip';
 import { Live2DPhysicsEngine } from './engine/physics';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
-import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
+import { applyFaceTrackingParams, AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { DeviceGyroTracker } from './engine/gyroTracker';
 import { IPhoneVtsTracker } from './engine/iphoneTracker';
 import {
@@ -117,6 +117,7 @@ import {
   MAX_GUESTS,
   addGuest,
   applyActorView,
+  applyCursorLook,
   applyLookShift,
   createSoloCast,
   decodeCast,
@@ -1900,19 +1901,7 @@ export function App() {
         const cAlpha = 1 - Math.exp(-8.5 * dt);
         cursorSmoothRef.current.x = lerp(cursorSmoothRef.current.x, cursorTargetRef.current.x, cAlpha);
         cursorSmoothRef.current.y = lerp(cursorSmoothRef.current.y, cursorTargetRef.current.y, cAlpha);
-        const cx = cursorSmoothRef.current.x;
-        const cy = cursorSmoothRef.current.y;
-
-        working.ParamAngleX = cx * 24;
-        working.ParamAngleY = cy * 18;
-        working.ParamAngleZ = cx * -7.5;
-        working.ParamBodyAngleX = cx * 9.5;
-        working.ParamBodyAngleY = cy * 4.5;
-        working.ParamBodyAngleZ = cx * -5.5;
-        working.ParamEyeBallX = cx * 0.88;
-        working.ParamEyeBallY = cy * 0.75;
-        working.ParamArmL = -cx * 0.14 + cy * 0.08;
-        working.ParamArmR = cx * 0.14 + cy * 0.08;
+        applyCursorLook(working, cursorSmoothRef.current.x, cursorSmoothRef.current.y);
       } else if (mode === 'gyro' && gyroTrackerRef.current.isRunning()) {
         const gyroSample = gyroTrackerRef.current.step(
           dt,
@@ -1968,7 +1957,7 @@ export function App() {
         if (tracked && tel.faceDetected) {
           allowAutoBlink = false;
           const baseCheek = working.ParamCheek;
-          Object.assign(working, tracked);
+          applyFaceTrackingParams(working, tracked);
           working.ParamCheek = Math.max(baseCheek, tracked.ParamCheek ?? 0);
         }
       } else if (mode === 'webcam' && trackerRef.current.isRunning()) {
@@ -1979,7 +1968,7 @@ export function App() {
         latestTelemetry = tel;
         if (tracked && tel.faceDetected) {
           allowAutoBlink = false;
-          Object.assign(working, tracked);
+          applyFaceTrackingParams(working, tracked);
         }
         drawLandmarksOverlay(
           trackerRef.current.getLandmarks(),

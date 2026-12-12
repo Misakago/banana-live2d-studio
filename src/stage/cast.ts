@@ -21,6 +21,7 @@ export {
   SCALE_MIN,
   addGuest,
   applyActorView,
+  applyCursorLook,
   applyLookShift,
   arrangeCast,
   createSoloCast,

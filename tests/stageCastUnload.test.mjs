@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addGuest,
+  applyCursorLook,
+  applyLookShift,
   createSoloCast,
   isRemoteCharacterFromRepo,
   linkOnly,
@@ -9,6 +11,40 @@ import {
   removeGuest,
   removeGuestsFromRepo,
 } from '../src/stage/castCore.ts';
+import { createDefaultParams } from '../src/types/live2d.ts';
+
+test('Studio and pet cursor look preserve head roll, body angles and posed arms', () => {
+  const pose = {
+    ...createDefaultParams(), ParamAngleZ: -9,
+    ParamBodyAngleX: 7, ParamBodyAngleY: -4, ParamBodyAngleZ: 3,
+    ParamArmL: 0.4, ParamArmR: -0.2,
+  };
+  const frame = { ...pose };
+  applyCursorLook(frame, 0.5, -0.5);
+  assert.deepEqual(frame, {
+    ...pose, ParamAngleX: 12, ParamAngleY: -9, ParamEyeBallX: 0.44, ParamEyeBallY: -0.375,
+  });
+  applyCursorLook(frame, 0, 0);
+  assert.deepEqual(frame, pose);
+});
+
+test('applyLookShift turns the second actor toward the cursor without tilting the head or torso', () => {
+  const cast = addGuest(createSoloCast(), 'langcore');
+  const shift = cast.guests[0].offsetX;
+  const frame = {
+    ...createDefaultParams(), ParamAngleX: 4, ParamAngleY: 6, ParamAngleZ: 8, ParamEyeBallX: 0.1,
+    ParamBodyAngleX: -7, ParamBodyAngleY: 3, ParamBodyAngleZ: -5,
+  };
+  const guest = { ...frame };
+  applyLookShift(guest, shift);
+  // The pointer is right of centre but to the left of the second actor.
+  assert.ok(guest.ParamAngleX < 0 && guest.ParamEyeBallX < 0);
+  assert.deepEqual(guest, {
+    ...frame,
+    ParamAngleX: frame.ParamAngleX - 24 * shift,
+    ParamEyeBallX: frame.ParamEyeBallX - 0.88 * shift,
+  });
+});
 
 test('isRemoteCharacterFromRepo matches exact repo namespace without prefix collisions', () => {
   const repoSpec = 'Misakago/langcore-live2d-package-template';
