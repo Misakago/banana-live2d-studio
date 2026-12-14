@@ -234,8 +234,8 @@ Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2
   <a href="https://github.com/zhangsan-feng/shuangxian-live2d"><img src="./workshop/shuangxian.jpg" alt="霜弦 · 은발의 여검사 (59개 레이어) · 流年 (@zhangsan-feng)" width="29.05%" /></a>
 </p>
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV1mPCyz8EZ3/"><img src="./workshop/solar1ss.svg" alt="四时小路 · Live2D 테스트 · Solar1SS" width="35.61%" /></a>
-  <a href="https://www.bilibili.com/video/BV1eaCyz3ECe/"><img src="./workshop/idunn-video.svg" alt="이둔 · 첫 등장 · 奶块余途" width="35.61%" /></a>
+  <a href="https://www.bilibili.com/video/BV1mPCyz8EZ3/"><img src="./workshop/bv1mpcyz8ez3.jpg" alt="四时小路 · Live2D 테스트 · Solar1SS" width="35.61%" /></a>
+  <a href="https://www.bilibili.com/video/BV1eaCyz3ECe/"><img src="./workshop/bv1eacyz3ece.jpg" alt="이둔 · 첫 등장 · 奶块余途" width="35.61%" /></a>
   <a href="https://x.com/qingshiyan/status/2132141546275561938"><img src="./workshop/qingshiyan-x-embed.jpg" alt="仙知의 Live2D 모델 시연 · 仙知 (@qingshiyan)" width="13.35%" /></a>
   <a href="https://x.com/Ruben_Victorey/status/2132115459122319647"><img src="./workshop/ruben-geek-x-embed.jpg" alt="ギーク · 71개 파츠와 수작업 보정 · ゆずඊ (@Ruben_Victorey)" width="9.43%" /></a>
 </p>
