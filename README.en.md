@@ -259,16 +259,16 @@ Characters people made with this repo. Names, sources, and thanks: **[创意工�
   <a href="https://github.com/zhangsan-feng/shuangxian-live2d"><img src="./docs/workshop/shuangxian.jpg" alt="Shuangxian · Silver-haired swordswoman (59 layers) · 流年 (@zhangsan-feng)" width="29.05%" /></a>
 </p>
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV1mPCyz8EZ3/"><img src="./docs/workshop/solar1ss.svg" alt="Shisi Xiaolu · Live2D test · Solar1SS" width="23.50%" /></a>
-  <a href="https://www.bilibili.com/video/BV1eaCyz3ECe/"><img src="./docs/workshop/idunn-video.svg" alt="Idunn · Debut · 奶块余途" width="23.50%" /></a>
-  <a href="https://x.com/qingshiyan/status/2132141546275561938"><img src="./docs/workshop/qingshiyan.svg" alt="Qingshiyan · Model demo · 仙知 (@qingshiyan)" width="23.50%" /></a>
-  <a href="https://x.com/Ruben_Victorey/status/2132115459122319647"><img src="./docs/workshop/ruben-geek.svg" alt="Geek · 71 parts and hand retouching · ゆずඊ (@Ruben_Victorey)" width="23.50%" /></a>
+  <a href="https://www.bilibili.com/video/BV1mPCyz8EZ3/"><img src="./docs/workshop/solar1ss.svg" alt="Shisi Xiaolu · Live2D test · Solar1SS" width="35.61%" /></a>
+  <a href="https://www.bilibili.com/video/BV1eaCyz3ECe/"><img src="./docs/workshop/idunn-video.svg" alt="Idunn · Debut · 奶块余途" width="35.61%" /></a>
+  <a href="https://x.com/qingshiyan/status/2132141546275561938"><img src="./docs/workshop/qingshiyan-x-embed.jpg" alt="Qingshiyan · Model demo · 仙知 (@qingshiyan)" width="13.35%" /></a>
+  <a href="https://x.com/Ruben_Victorey/status/2132115459122319647"><img src="./docs/workshop/ruben-geek-x-embed.jpg" alt="Geek · 71 parts and hand retouching · ゆずඊ (@Ruben_Victorey)" width="9.43%" /></a>
 </p>
 <p align="center">
-  <a href="https://x.com/sis_feliscatus/status/2132070920554729762"><img src="./docs/workshop/neneko-studio.svg" alt="Neneko · Model update · 家猫ねねこ (@sis_feliscatus)" width="23.35%" /></a>
-  <a href="https://x.com/parumezan6/status/2131893469820150244"><img src="./docs/workshop/parumezan-iphone.svg" alt="43 parts · iPhone face tracking · パルメザン (@parumezan6)" width="23.35%" /></a>
-  <a href="https://github.com/chenxiang256/ayanami-live2d-pkg"><img src="./docs/workshop/chenxiang256-ayanami.png" alt="Rei Ayanami · Tweed jacket (39 layers) · @chenxiang256" width="21.02%" /></a>
-  <a href="https://github.com/vivianhaydon/lily-live2d"><img src="./docs/workshop/vivianhaydon-lily.png" alt="Lily · Corgi bartender (38 layers) · @vivianhaydon" width="26.27%" /></a>
+  <a href="https://x.com/sis_feliscatus/status/2132070920554729762"><img src="./docs/workshop/neneko-studio-x-embed.jpg" alt="Neneko · Model update · 家猫ねねこ (@sis_feliscatus)" width="10.61%" /></a>
+  <a href="https://x.com/parumezan6/status/2131893469820150244"><img src="./docs/workshop/parumezan-iphone-x-embed.jpg" alt="43 parts · iPhone face tracking · パルメザン (@parumezan6)" width="11.84%" /></a>
+  <a href="https://github.com/chenxiang256/ayanami-live2d-pkg"><img src="./docs/workshop/chenxiang256-ayanami.png" alt="Rei Ayanami · Tweed jacket (39 layers) · @chenxiang256" width="31.80%" /></a>
+  <a href="https://github.com/vivianhaydon/lily-live2d"><img src="./docs/workshop/vivianhaydon-lily.png" alt="Lily · Corgi bartender (38 layers) · @vivianhaydon" width="39.75%" /></a>
 </p>
 
 <details>
