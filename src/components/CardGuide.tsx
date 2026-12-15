@@ -1,6 +1,12 @@
 import { useRef } from 'react';
 import { CircleHelp, X } from 'lucide-react';
 import { useI18n } from '../i18n/translations';
+import {
+  isDialogBackdropEvent,
+  isPrimaryDialogPointer,
+  isPrimaryDialogPointerCancel,
+  shouldDismissDialogOnClick,
+} from './cardGuideDialog';
 import './cardStudio.css';
 
 const guides = {
@@ -45,6 +51,7 @@ export function CardGuide({ sar = false }: { sar?: boolean }) {
   const { locale } = useI18n();
   const [title, holoText, sarText, adjust, close] = guides[locale];
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropPressRef = useRef<boolean | null>(null);
   return (
     <>
       <button
@@ -53,7 +60,12 @@ export function CardGuide({ sar = false }: { sar?: boolean }) {
         aria-label={title}
         title={title}
         aria-haspopup="dialog"
-        onClick={() => ref.current?.showModal()}
+        onClick={() => {
+          if (ref.current && !ref.current.open) {
+            backdropPressRef.current = null;
+            ref.current.showModal();
+          }
+        }}
       >
         <CircleHelp size={20} />
       </button>
@@ -61,6 +73,9 @@ export function CardGuide({ sar = false }: { sar?: boolean }) {
         className="card-guide"
         ref={ref}
         aria-label={title}
+        onClose={() => {
+          backdropPressRef.current = null;
+        }}
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.key === 'Escape') {
@@ -68,20 +83,48 @@ export function CardGuide({ sar = false }: { sar?: boolean }) {
             ref.current?.close();
           }
         }}
+        onPointerDown={(e) => {
+          if (!isPrimaryDialogPointer(e)) return;
+          backdropPressRef.current = isDialogBackdropEvent(
+            e.target,
+            e.currentTarget,
+            e,
+            e.currentTarget.getBoundingClientRect()
+          );
+        }}
+        onPointerCancel={(e) => {
+          if (isPrimaryDialogPointerCancel(e)) {
+            backdropPressRef.current = null;
+          }
+        }}
         onClick={(e) => {
-          if (e.target === e.currentTarget) ref.current?.close();
+          const startedOnBackdrop = backdropPressRef.current;
+          backdropPressRef.current = null;
+          if (
+            shouldDismissDialogOnClick({
+              startedOnBackdrop,
+              target: e.target,
+              currentTarget: e.currentTarget,
+              point: e,
+              rect: e.currentTarget.getBoundingClientRect(),
+            })
+          ) {
+            ref.current?.close();
+          }
         }}
       >
-        <header>
-          <strong>{title}</strong>
-          <button type="button" aria-label={close} onClick={() => ref.current?.close()}>
-            <X size={20} />
-          </button>
-        </header>
-        <p>{sar ? sarText : holoText}</p>
-        <p>
-          {adjust} <b>{sar ? 'MP4 / WebM' : 'HTML'}</b>
-        </p>
+        <div className="card-guide-body">
+          <header>
+            <strong>{title}</strong>
+            <button type="button" aria-label={close} onClick={() => ref.current?.close()}>
+              <X size={20} />
+            </button>
+          </header>
+          <p>{sar ? sarText : holoText}</p>
+          <p>
+            {adjust} <b>{sar ? 'MP4 / WebM' : 'HTML'}</b>
+          </p>
+        </div>
       </dialog>
     </>
   );
