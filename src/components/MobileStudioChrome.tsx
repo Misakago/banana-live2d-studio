@@ -61,7 +61,7 @@ import { SpeechPanel, useSpeechDict } from './SpeechPanel';
 import { useI18n } from '../i18n/translations';
 import { Head9AxisToggle, LayerEditor, PhysicsEditor } from './StudioEditors';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { BrandLink } from './BrandLinkWithGuide';
+import { BrandLink, RoutekSponsor } from './BrandLinkWithGuide';
 import { WorkshopShelf } from './WorkshopShelf';
 
 export type MobileSheetId =
@@ -281,6 +281,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
             loading={characterLoading}
           />
         </div>
+        <RoutekSponsor placement="header" />
 
         {quickActions}
         <div className="flex items-center gap-1 shrink-0">

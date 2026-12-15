@@ -10,7 +10,7 @@ import {
   WORKSHOP_DIALOG,
   WORKSHOP_URL,
 } from '../workshop/antigravityPrompt';
-import { DISCORD_URL, DiscordLogoIcon } from './BrandLinkWithGuide';
+import { DISCORD_URL, DiscordLogoIcon, RoutekSponsor } from './BrandLinkWithGuide';
 
 const HELP_CTA: Record<Locale, string> = {
   'zh-CN': '到 Discord 交流 / 求助',
@@ -104,6 +104,7 @@ export const AntigravityCopiedDialog: React.FC<AntigravityCopiedDialogProps> = (
           <p className="mt-2 text-[12px] font-medium leading-normal">{CAPSULE_TERMS[locale]}</p>
         )}
       </div>
+      {!manual && <RoutekSponsor placement="prompt" />}
       <div className="flex items-center justify-between gap-2">
         <a
           href={DISCORD_URL}

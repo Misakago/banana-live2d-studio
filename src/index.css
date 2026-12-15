@@ -1345,6 +1345,7 @@ textarea[readonly], .sar-code {
   text-overflow: ellipsis;
 }
 @media (max-width: 339px) {
+  .studio-mobile-header:has(.routek-entry) { padding-inline: 2px; }
   .mini-stage-tools button > span:not(:empty) { display: none; }
   .mini-stage-tools { flex-wrap: wrap; border-radius: 18px; }
 }
@@ -1487,3 +1488,68 @@ textarea[readonly], .sar-code {
   .studio-desktop-header .studio-quick-actions button:not(.quick-search) svg { display: none; }
 }
 
+.routek-entry {
+  --logo-size: 20px;
+  --ring-size: 34px;
+  isolation: isolate;
+  width: 34px;
+  min-height: 34px;
+}
+.routek-entry::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side,
+      color-mix(in srgb, var(--md-sys-color-surface-container) 95%, transparent) 40%,
+      color-mix(in srgb, var(--md-sys-color-surface-container) 75%, transparent) calc(100% - 2.5px),
+      transparent calc(100% - 1.5px)),
+    conic-gradient(from 30deg, #4768ff, #41e4ff, #7460ff, #ff74d1, #ffbe75, #64e4ff, #4768ff);
+  box-shadow: 0 0 6px #736bff40;
+}
+.routek-entry img, .routek-entry::after {
+  width: var(--logo-size);
+  height: var(--logo-size);
+}
+.routek-entry:hover::before { box-shadow: 0 0 9px #736bff80; }
+@media (prefers-reduced-motion: no-preference) {
+  .routek-entry::before { animation: routek-orbit 4s linear infinite; }
+  .routek-entry::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    mask: var(--routek-logo) center / contain no-repeat;
+    background: linear-gradient(112deg, transparent 36%, #86efff88 45%, white 50%, #e4caff99 55%, transparent 64%)
+      100% 0 / 260% 100% no-repeat;
+    animation: routek-shine 3.6s linear infinite;
+  }
+}
+@keyframes routek-orbit {
+  to { transform: rotate(1turn); }
+}
+@keyframes routek-shine {
+  0% { background-position: 100% 0; opacity: 0; }
+  5%, 25% { opacity: 1; }
+  30%, 100% { background-position: 0 0; opacity: 0; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .studio-desktop-header:has(.routek-entry) .quick-search kbd { display: none; }
+}
+@media (max-width: 1023px) {
+  .routek-entry { --logo-size: 24px; min-height: 44px; width: 38px; }
+}
+
+@media (min-width: 568px) and (max-width: 819px) {
+  .studio-mobile-header:has(.routek-entry) .quick-search kbd { display: none; }
+  .studio-mobile-header:has(.routek-entry) .quick-search svg { display: block; }
+}
+@media (max-width: 354px), (min-width: 568px) and (max-width: 609px) {
+  .studio-mobile-header:has(.routek-entry) > div:last-child > :is(button, .language-select) {
+    width: 36px;
+    min-width: 36px;
+  }
+  .routek-entry { --ring-size: 32px; width: 32px; }
+}

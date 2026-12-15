@@ -20,7 +20,7 @@ import {
 import type { CharacterId, RenderOptions, TrackingMode } from '../types/live2d';
 import { useI18n } from '../i18n/translations';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { BrandLink } from './BrandLinkWithGuide';
+import { BrandLink, RoutekSponsor } from './BrandLinkWithGuide';
 import { CharacterSwitcher } from './CharacterSwitcher';
 import { Md3BackdropSelect } from './Md3BackdropSelect';
 import type { Md3Backdrop } from '../stage/md3Backdrops';
@@ -237,6 +237,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
             loading={characterLoading}
           />
         </div>
+        <RoutekSponsor placement="header" />
 
         {!holoCardOpen && quickActions}
 

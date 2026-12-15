@@ -28,6 +28,13 @@ Try face tracking and lip sync with LangCore, then save a favorite pose as a hol
 
 The LangCore character design belongs to LangCore Technology.
 
+## Sponsors
+
+<p align="center">
+  <a href="https://www.routek.ai/?via=32oxn3vrzrj4gfe5"><img src="./docs/routek-banner-en.jpg" alt="Routek.ai · Enterprise-grade multimodal AI API" width="100%" /></a>
+  <a href="https://www.dreamto.ai/?utm_source=langcore-live2d"><img src="./docs/dreamto-en-1600x200.png" alt="DreamTo · AI image and video generation and sign-up offers" width="100%" /></a>
+</p>
+
 ## License
 
 [AGPL-3.0-only](./LICENSE) · [Artwork & credits](./docs/ASSETS_LICENSE.md)

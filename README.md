@@ -28,6 +28,13 @@
 
 语核酱的角色形象版权归语核科技所有。
 
+## 项目赞助
+
+<p align="center">
+  <a href="https://www.routek.ai/?via=32oxn3vrzrj4gfe5"><img src="./docs/routek-banner.jpg" alt="Routek.ai · 企业级全模态 AI 供应，更稳、更便宜、更好用" width="100%" /></a>
+  <a href="https://www.dreamto.ai/?utm_source=langcore-live2d"><img src="./docs/dreamto-zh-1600x200.png" alt="DreamTo · AI 图像与视频生成平台，查看注册优惠" width="100%" /></a>
+</p>
+
 ## License
 
 [AGPL-3.0-only](./LICENSE) · [Artwork & credits](./docs/ASSETS_LICENSE.md)
