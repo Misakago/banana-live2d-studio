@@ -1,6 +1,7 @@
 import type { Creator } from './creator';
 import type { ExpressionPreset, Live2DPartMeta } from '../types/live2d';
 import type { RigHead9AxisConfig } from '../engine/head9Axis';
+import type { RigJawMeshConfig } from '../engine/mouthJawDeform';
 
 declare const CHARACTER_ID_BRAND: unique symbol;
 
@@ -183,6 +184,8 @@ export interface ParsedRigManifest {
   readonly mouthCenter: readonly [number, number];
   /** 原画唇线在画布上的顺时针角度。启用后，口型和眼睑沿角色自身的坐标轴开合。 */
   readonly expressionAxes?: { readonly openMouth: number; readonly closedMouth: number };
+  /** Optional declarative lower-face jaw deformation field in canvas pixels. */
+  readonly jawMesh?: RigJawMeshConfig;
   readonly parts: Live2DPartMeta[];
   readonly bust: RigBustConfig | null;
   readonly head9Axis: RigHead9AxisConfig | null;
@@ -190,3 +193,4 @@ export interface ParsedRigManifest {
 }
 
 export type { RigHead9AxisConfig } from '../engine/head9Axis';
+export type { RigJawMeshConfig } from '../engine/mouthJawDeform';

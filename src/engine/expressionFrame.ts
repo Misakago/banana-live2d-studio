@@ -1,6 +1,9 @@
 import type { ParsedRigManifest } from '../characters/types.ts';
 import { evalBezierPath1D } from './bezierWarp.ts';
+import { computeRoundedVowelAmount, computeRoundedVowelLocalScales } from './mouthJawDeform.ts';
 import { PartRole } from './partRole.ts';
+
+const ROUNDED_VOWEL_SCRATCH = new Float64Array(3);
 
 interface Axis {
   readonly cos: number;
@@ -83,7 +86,8 @@ export function deformExpressionMouthPoint(
   mouthScaleY: number,
   mouthShiftX: number,
   tongueOut: number,
-  isFallbackTongue: boolean
+  isFallbackTongue: boolean,
+  fallbackWeight: number | boolean = 0
 ): void {
   if (role === PartRole.MOUTH_TONGUE_OUT) {
     const t = clamp01(tongueOut);
@@ -100,19 +104,34 @@ export function deformExpressionMouthPoint(
   const pout = role === PartRole.MOUTH_POUT;
   const press = clamp01(mouthPress);
   const source = closed ? frame.closed : pout ? frame.face : frame.open;
-  let width = closed
-    ? Math.max(0.45, 0.92 + mouthForm * 0.22 - mouthPucker * 0.36 - press * 0.14)
-    : pout
-      ? Math.max(0.42, 0.72 + mouthFunnel * 0.4 - mouthPucker * 0.2 - press * 0.14)
-      : Math.max(0.42, mouthScaleX);
-  const height = closed
-    ? 1 - press * 0.42
-    : pout
-      ? (0.52 + mouthOpen * 0.68 + mouthFunnel * 0.16) * (1 - press * 0.30)
-      : mouthScaleY;
+  const roundness =
+    !closed && !pout ? computeRoundedVowelAmount(mouthFunnel, mouthPucker, fallbackWeight) : 0;
+  let width: number;
+  let height: number;
+  let formLiftDamp = 1;
+  if (closed) {
+    width = Math.max(0.45, 0.92 + mouthForm * 0.22 - mouthPucker * 0.36 - press * 0.14);
+    height = 1 - press * 0.42;
+  } else if (pout) {
+    width = Math.max(0.42, 0.72 + mouthFunnel * 0.4 - mouthPucker * 0.2 - press * 0.14);
+    height = (0.52 + mouthOpen * 0.68 + mouthFunnel * 0.16) * (1 - press * 0.30);
+  } else {
+    const rounded = computeRoundedVowelLocalScales(
+      Math.max(0.42, mouthScaleX),
+      mouthScaleY,
+      mouthForm,
+      u,
+      v,
+      roundness,
+      ROUNDED_VOWEL_SCRATCH
+    );
+    width = rounded[0];
+    height = rounded[1];
+    formLiftDamp = rounded[2];
+  }
   const lift = pout
     ? 0
-    : mouthForm * evalBezierPath1D(u, 1, 0, 0, 1) * (closed ? 3.2 * (1 - press * 0.35) : 2.3);
+    : mouthForm * evalBezierPath1D(u, 1, 0, 0, 1) * (closed ? 3.2 * (1 - press * 0.35) : 2.3 * formLiftDamp);
   const tongue = role === PartRole.MOUTH_TONGUE ? 1.3 * mouthOpen * mouthOpen : 0;
   let offsetX = mouthShiftX;
   let offsetY = tongue - lift - mouthX * (u - 0.5) * 4.8;

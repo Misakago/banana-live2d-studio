@@ -21,17 +21,13 @@ import {
   resolveTonguePassPlan,
 } from '../src/engine/tongueOut.ts';
 import { parseRigManifest } from '../src/characters/parseRig.ts';
+import { computeMouthOpenAlpha } from '../src/engine/mouthJawDeform.ts';
 import {
   EXPRESSION_PRESETS,
   VOWEL_PRESETS,
   createDefaultParams,
 } from '../src/types/live2d.ts';
 import { mirrorParams } from '../src/stage/castCore.ts';
-
-function smoothstep01(edge0, edge1, x) {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0 || 1e-6)));
-  return t * t * (3 - 2 * t);
-}
 
 function createMinimalRig(parts) {
   return {
@@ -152,7 +148,7 @@ test('tongue opacities stay bit-identical at rest, never poke through a closed m
   for (let step = 0; step <= 100; step++) {
     const t = step / 100;
     const openY = computeTongueMouthOpenFloor(t);
-    const openAlpha = smoothstep01(0.10, 0.16, openY);
+    const openAlpha = computeMouthOpenAlpha(openY);
     const dedAlpha = computeTongueOutPartOpacity(1, t, openAlpha);
     const fbAlpha = computeTongueFallbackPassOpacity(1, t, openAlpha);
     if (openAlpha === 0) {

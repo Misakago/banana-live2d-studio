@@ -22,6 +22,7 @@ import {
   type RigHead9AxisConfig,
 } from '../engine/head9Axis.ts';
 import { normalizeTongueManifestOpacity } from '../engine/tongueOut.ts';
+import { fingerprintJawMesh, type RigJawMeshConfig } from '../engine/mouthJawDeform.ts';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -159,6 +160,55 @@ const VALID_ANGLE_OPACITY_AXIS_KEYS = new Set([
   'fadeOutEnd',
 ]);
 const VALID_BOUNDS_KEYS = new Set(['x', 'y', 'w', 'h']);
+const VALID_JAW_MESH_KEYS = new Set(['dropPx', 'pivotY', 'width', 'bottomY']);
+
+export function resolveRigJawMesh(
+  raw: unknown,
+  schema: 1 | 2,
+  canvasWidth: number,
+  canvasHeight: number
+): RigJawMeshConfig | undefined {
+  if (raw === undefined || raw === false || raw === null) return undefined;
+  if (!isRecord(raw)) {
+    throw new Error('Invalid "jawMesh" in rig.json: expected an object, false, or null');
+  }
+  for (const key of Object.keys(raw)) {
+    if (!VALID_JAW_MESH_KEYS.has(key)) {
+      throw new Error(`Unknown key "${key}" in "jawMesh"`);
+    }
+  }
+  const rawDropPx = asNumber(raw.dropPx, 'jawMesh.dropPx');
+  const rawPivotY = asNumber(raw.pivotY, 'jawMesh.pivotY');
+  const rawWidth = asNumber(raw.width, 'jawMesh.width');
+  const rawBottomY = asNumber(raw.bottomY, 'jawMesh.bottomY');
+
+  const normalizedY = schema === 1 && rawPivotY <= 1.5 && rawBottomY <= 1.5;
+  const normalizedX = normalizedY && rawWidth <= 1.5;
+  const pivotY = normalizedY ? rawPivotY * canvasHeight : rawPivotY;
+  const bottomY = normalizedY ? rawBottomY * canvasHeight : rawBottomY;
+  const width = normalizedX ? rawWidth * canvasWidth : rawWidth;
+  const dropPx = rawDropPx;
+
+  const maxDropPx = Math.min(80, canvasHeight * 0.25);
+  if (dropPx < 0 || dropPx > maxDropPx) {
+    throw new Error(`Invalid "jawMesh.dropPx" in rig.json: expected number in [0, ${maxDropPx}]`);
+  }
+  if (pivotY < 0 || pivotY > canvasHeight) {
+    throw new Error(`Invalid "jawMesh.pivotY" in rig.json: expected number in [0, ${canvasHeight}]`);
+  }
+  if (bottomY < pivotY + 1 || bottomY > canvasHeight) {
+    throw new Error('Invalid "jawMesh.bottomY" in rig.json: expected bottomY at least 1px below pivotY within canvasHeight');
+  }
+  if (width < 4 || width > canvasWidth) {
+    throw new Error(`Invalid "jawMesh.width" in rig.json: expected number in [4, ${canvasWidth}]`);
+  }
+  return {
+    dropPx: dropPx === 0 ? 0 : dropPx,
+    pivotY: pivotY === 0 ? 0 : pivotY,
+    width,
+    bottomY,
+  };
+}
 
 function parseAngleOpacityAxisRule(raw: unknown, field: string): AngleOpacityAxisRule {
   if (!isRecord(raw)) {
@@ -721,6 +771,8 @@ export function parseRigManifest(
     expressionAxes = { openMouth, closedMouth };
   }
 
+  const jawMesh = resolveRigJawMesh(raw.jawMesh, schema, canvasWidth, canvasHeight);
+
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) {
     throw new Error('rig.json must include a non-empty parts array');
   }
@@ -886,6 +938,8 @@ export function parseRigManifest(
     neckPivot.join(','),
     ...(expressionAxes ? [eyeLCenter.join(','), eyeRCenter.join(','), mouthCenter.join(','),
       String(expressionAxes.openMouth), String(expressionAxes.closedMouth)] : []),
+    // The jaw's refined columns depend on the mouth X even without expressionAxes.
+    ...(jawMesh ? [fingerprintJawMesh(jawMesh), String(mouthCenter[0])] : []),
     bust ? `${bust.left.join(',')}|${bust.right.join(',')}|${bust.radius.join(',')}|${bust.amount}` : 'nobust',
     fingerprintHead9Axis(head9Axis),
     parts
@@ -928,6 +982,7 @@ export function parseRigManifest(
     eyeRCenter,
     mouthCenter,
     ...(expressionAxes ? { expressionAxes } : {}),
+    ...(jawMesh ? { jawMesh } : {}),
     parts,
     bust,
     head9Axis,
