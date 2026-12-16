@@ -587,7 +587,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
           <div key={activeSheet} className="flex-1 overflow-y-auto studio-scroll p-3 overscroll-contain">
             {/* TAB: Expressions & AIUEO */}
             {activeSheet === 'expr' && (
-              <div className="flex flex-col gap-3">
+              <div className="@container flex flex-col gap-3">
                 {transformSpec && onTransform && (
                   <button
                     type="button"
@@ -604,19 +604,24 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                     <span className="truncate">{resolveTransformLabel(transformSpec, locale)}</span>
                   </button>
                 )}
-                <div className="grid grid-cols-4 gap-1.5">
+                {/* Leave room for longer names in portrait. The 47vw side sheet can use
+                    a denser grid in landscape, with labels wrapping on touch screens. */}
+                <div className="grid grid-cols-2 @[17rem]:grid-cols-3 @[29rem]:grid-cols-4 landscape:@[23rem]:grid-cols-4 gap-1.5">
                   {listExpressionPresets(
                     extraExpressions ? { expressions: extraExpressions } : null
                   ).map((preset) => {
                     const active = activeExpressionId === preset.id;
+                    const label = formatExpressionLabel(preset, locale, t.exprNames);
                     return (
                       <button
                         key={preset.id}
                         type="button"
                         aria-pressed={active}
                         data-expr-id={preset.id}
+                        aria-label={label}
+                        data-tooltip={label}
                         onClick={() => onSelectExpression(preset.id)}
-                        className="md3-interactive h-10 px-1.5 rounded-[12px] text-[12px] font-medium cursor-pointer flex items-center justify-center truncate"
+                        className="md3-interactive min-h-10 px-1.5 py-1 rounded-[12px] text-[12px] font-medium cursor-pointer flex items-center justify-center min-w-0"
                         style={{
                           background: active
                             ? 'var(--md-sys-color-primary-container)'
@@ -629,7 +634,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                             : '1px solid var(--md-sys-color-outline-variant)',
                         }}
                       >
-                        {formatExpressionLabel(preset, locale, t.exprNames)}
+                        <span className="min-w-0 text-center text-balance wrap-anywhere leading-tight">{label}</span>
                       </button>
                     );
                   })}

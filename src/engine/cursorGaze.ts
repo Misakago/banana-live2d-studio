@@ -23,6 +23,14 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+/** Demo coordinates are normalized to [-1, 1]. An invalid axis points straight ahead. */
+export function normalizeCursorTarget(x: number, y: number): Point2D {
+  return {
+    x: Number.isFinite(x) ? clamp(x, -1, 1) : 0,
+    y: Number.isFinite(y) ? clamp(y, -1, 1) : 0,
+  };
+}
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }

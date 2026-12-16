@@ -78,6 +78,7 @@ import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import {
   applyCursorGazeParams,
   computeCursorGazeTargets,
+  normalizeCursorTarget,
   stepCursorGaze,
 } from './engine/cursorGaze';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
@@ -161,7 +162,13 @@ import {
   findMd3Backdrop,
   parseMd3BackdropParam,
 } from './stage/md3Backdrops';
-import { isHomeView, stageHome } from './stage/stageLayout';
+import {
+  clampStudioPan as clampPan,
+  clampStudioZoom as clampZoom,
+  isHomeView,
+  sanitizeRenderView,
+  stageHome,
+} from './stage/stageLayout';
 import {
   canAcceptStageInteractiveCommand,
   canCommitEnterHoloCard,
@@ -227,6 +234,7 @@ import {
   resolveAccessoryRepoAfterUnload,
 } from './bridge/shareUrl';
 import type { PetBridgeMessage, PetCommandAction, PetRuntimeStatus, PetSyncState } from './types/petBridge';
+import { discoverBridges, type BridgeAvailability } from './bridge/bridgeDiscovery';
 import {
   ObsBridgeSocket,
   clearObsReceivedAccessoryCache,
@@ -358,19 +366,6 @@ function homeView(guests = 0, rig?: RigManifest | null) {
   return stageHome(window.innerWidth, window.innerHeight, guests, rig);
 }
 
-function isLocalBridgeHost(): boolean {
-  if (typeof window === 'undefined') return false;
-  const host = window.location.hostname;
-  return (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
-    host.startsWith('192.168.') ||
-    host.startsWith('10.') ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-  );
-}
-
 function clonePartStates(
   src: Record<string, { visible: boolean; opacity: number }>
 ): Record<string, { visible: boolean; opacity: number }> {
@@ -381,26 +376,7 @@ function clonePartStates(
   return out;
 }
 
-const MIN_ZOOM = 0.3;
-// No practical ceiling: 50x is only a guard against runaway wheel input and float precision loss.
-const MAX_ZOOM = 50;
 const ZOOM_BUTTON_STEP = 1.15;
-
-// Pan lives in clip space while the model spans roughly +-zoom there, so the
-// reachable range has to grow with zoom or the edges (face, feet) can never be
-// dragged to the middle of the stage once zoomed in.
-function panLimitFor(zoom: number): number {
-  return Math.max(0.85, zoom);
-}
-
-function clampPan(value: number, zoom: number): number {
-  const limit = panLimitFor(zoom);
-  return Math.max(-limit, Math.min(limit, value));
-}
-
-function clampZoom(zoom: number): number {
-  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
-}
 
 // Zoom around the stage center: whatever sits in the middle stays there.
 function zoomView<T extends { zoom: number; panX: number; panY: number }>(prev: T, rawZoom: number): T {
@@ -1064,11 +1040,6 @@ export function App() {
     () => (manifest ? resolveOutfitAccessoryIds(manifest, activePack.props.map((p) => p.id)) : []),
     [activePack.props, manifest]
   );
-  const effectiveTrackingSource = resolveEffectiveTrackingSource({
-    trackingSource,
-    isMobile,
-    isObsMode,
-  });
   const webcamActive = resolveWebcamUiActive({
     petOpen: petStatus.open,
     petWebcamActive: petStatus.webcamActive,
@@ -1077,13 +1048,14 @@ export function App() {
   });
 
   const showToast = useCallback((message: string, opts?: { canUndo?: boolean }) => {
+    if (isObsMode) return;
     window.clearTimeout(toastTimerRef.current);
     const id = ++toastIdRef.current;
     setToast({ id, message, canUndo: opts?.canUndo });
     toastTimerRef.current = window.setTimeout(() => {
       setToast((cur) => (cur?.id === id ? null : cur));
     }, opts?.canUndo || message.length > 30 ? 4800 : 2600);
-  }, []);
+  }, [isObsMode]);
 
   const {
     bgmRef,
@@ -2019,12 +1991,14 @@ export function App() {
         trackingConfigRef.current = nextMockCfg;
         setTrackingConfig(nextMockCfg);
       },
-      setRenderView: (zoom: number, panX = 0, panY = -0.06) => {
-        setRenderOptions((p) => ({ ...p, zoom, panX, panY }));
+      // Clip-space offsets move the model. Positive panY moves it up.
+      setRenderView: (zoom: number, panX?: number, panY?: number) => {
+        setRenderOptions((p) => ({ ...p, ...sanitizeRenderView(p, zoom, panX, panY) }));
       },
+      // Normalized coordinates in [-1, 1], with the origin at the center.
       setCursorTarget: (x: number, y: number) => {
         pointerClientRef.current.active = false;
-        cursorTargetRef.current = { x, y };
+        cursorTargetRef.current = normalizeCursorTarget(x, y);
       },
       getMusicStats: () => ({
         ...beatGrooveRef.current.getAnalysisStats(),
@@ -3832,10 +3806,17 @@ export function App() {
     void copyStudioLink(obsUrl, t.copyObsUrl, t.toastObsUrlCopied);
   }, [copyStudioLink, t.copyObsUrl, t.toastObsUrlCopied, activePack.id]);
 
-  // Probe & subscribe to the local Vite iPhone UDP -> SSE bridge (gracefully skipped on static hosts)
-  const shouldProbeBridge = isObsMode || effectiveTrackingSource === 'iphone' || isLocalBridgeHost();
+  // A static build can be served on the same hostname as Vite dev or preview.
+  const [bridges, setBridges] = useState<BridgeAvailability | null>(null);
+  useEffect(() => discoverBridges(setBridges), []);
+
+  // Probe & subscribe to the iPhone UDP -> SSE bridge advertised by Vite.
   useEffect(() => {
-    if (!shouldProbeBridge) return;
+    if (bridges?.iphone === undefined) return;
+    if (!bridges.iphone) {
+      setIphoneBridgeAvailable(false);
+      return;
+    }
     let cancelled = false;
     let prevIphoneReceiving = false;
     const tracker = iphoneTrackerRef.current;
@@ -3977,7 +3958,7 @@ export function App() {
       cancelled = true;
       tracker.unsubscribe();
     };
-  }, [iphoneTrackerRef, isObsMode, pushSharedControl, shouldProbeBridge, trackerRef]);
+  }, [bridges?.iphone, iphoneTrackerRef, isObsMode, trackerRef]);
 
   const shownCharacterIdRef = useRef(shownCharacterId);
   shownCharacterIdRef.current = shownCharacterId;
@@ -4172,16 +4153,13 @@ export function App() {
 
   // Probe & connect to the local Vite OBS live mirror WebSocket bridge (skipped silently on static hosts)
   useEffect(() => {
+    if (bridges?.obs === undefined) return;
+    const advertised = bridges.obs;
     let cancelled = false;
     let sock: ObsBridgeSocket | null = null;
 
     async function initObsBridge() {
-      if (!isLocalBridgeHost()) {
-        setObsBridgeStatus(UNAVAILABLE_OBS_STATUS);
-        setObsBridgeChecked(true);
-        return;
-      }
-      const status = await probeObsBridge();
+      const status = advertised ? await probeObsBridge() : null;
       if (cancelled) return;
       if (!status) {
         setObsBridgeStatus(UNAVAILABLE_OBS_STATUS);
@@ -4277,7 +4255,7 @@ export function App() {
         clearObsSentAccessoryCache();
       }
     };
-  }, [clearCamera, isObsMode, trackerRef]);
+  }, [bridges?.obs, clearCamera, isObsMode, trackerRef]);
 
   // Push discrete Studio stage changes to the local OBS bridge cache/clients
   useEffect(() => {
@@ -4354,10 +4332,9 @@ export function App() {
   // Local dev Agent Driver WebSocket bridge (Issue #54: AI Agent as Live2D Nakanohito).
   // When OBS is actively mirrored by Studio (or still probing the OBS bridge), let Studio be
   // the sole Agent Driver client so speech/audio never double-plays across both pages.
+  const shouldConnectAgent = !isObsMode || (obsBridgeChecked && !obsStudioConnected);
   useEffect(() => {
-    if (isObsMode && (!obsBridgeChecked || obsStudioConnected)) {
-      return;
-    }
+    if (!shouldConnectAgent) return;
     const engine = new AgentDriverEngine({
       role: 'studio',
       getCanvas: () => canvasRef.current,
@@ -4453,7 +4430,7 @@ export function App() {
         agentDriverRef.current = null;
       }
     };
-  }, [computeEffectiveVisibility, isObsMode, obsBridgeChecked, obsStudioConnected, pushSharedControl]);
+  }, [computeEffectiveVisibility, pushSharedControl, shouldConnectAgent]);
 
   useEffect(() => {
     const obsMirrorStreaming =

@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isHomeView, needsSafariBleed, stageHome } from '../src/stage/stageLayout.ts';
+import { isHomeView, needsSafariBleed, sanitizeRenderView, stageHome } from '../src/stage/stageLayout.ts';
+
+test('demo framing keeps Y-up clip coordinates and clamps pan at the requested zoom', () => {
+  const prev = { zoom: 2, panX: 1.5, panY: -0.4 };
+  assert.deepEqual(sanitizeRenderView(prev, 1), { zoom: 1, panX: 0, panY: -0.06 });
+  assert.deepEqual(sanitizeRenderView(prev, 2, -3, 0.5), { zoom: 2, panX: -2, panY: 0.5 });
+  assert.deepEqual(sanitizeRenderView(prev, 99, 55, -60), { zoom: 50, panX: 50, panY: -50 });
+  assert.deepEqual(sanitizeRenderView(prev, NaN, Infinity, -Infinity), prev);
+  assert.deepEqual(sanitizeRenderView(prev, 0, NaN, -2), { zoom: 0.3, panX: 0.85, panY: -0.85 });
+});
 
 test('9:16 rigs keep the same toolbar clearance as 3:4 rigs in portrait', () => {
   const tall = { canvasWidth: 864, canvasHeight: 1536 };

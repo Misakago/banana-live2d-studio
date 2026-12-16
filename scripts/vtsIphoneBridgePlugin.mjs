@@ -79,8 +79,22 @@ function isPrivateIpHostname(hostname) {
   return (h0 & 0xfe00) === 0xfc00 || (h0 & 0xffc0) === 0xfe80;
 }
 
+// HTTP/2 normally supplies only :authority. Use the same host for discovery
+// and control requests, and never choose between conflicting headers.
+function bridgeAuthority(headers) {
+  const host = Array.isArray(headers.host) && headers.host.length === 1 ? headers.host[0] : headers.host;
+  const authority = headers[':authority'];
+  if (authority !== undefined && host !== undefined && authority !== host) return null;
+  const value = authority ?? host;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed && !/[\s/\\@?#]/.test(trimmed) ? trimmed : null;
+}
+
 export function isAllowedBridgeOrigin(req, localLanIps = []) {
   const headers = req?.headers ?? {};
+  const host = bridgeAuthority(headers);
+  if (headers[':authority'] !== undefined && !host) return false;
   if (Array.isArray(headers.origin) && headers.origin.length > 1) {
     return false;
   }
@@ -131,20 +145,10 @@ export function isAllowedBridgeOrigin(req, localLanIps = []) {
   // Allow same-origin access via this machine's LAN IPs or any private IP literal
   // (supports Vite `host: true`, Docker/WSL2/VM NAT port forwarding, Tailscale, IPv6 ULA/link-local).
   // IP literals bypass DNS (no DNS rebinding) and requiring Origin host === Host blocks LAN CSRF.
-  if (Array.isArray(headers.host) && headers.host.length !== 1) {
-    return false;
-  }
-  const rawHost = Array.isArray(headers.host) ? headers.host[0] : headers.host;
-  if (typeof rawHost !== 'string') {
-    return false;
-  }
-  const trimmedHost = rawHost.trim();
-  if (!trimmedHost || /\s/.test(trimmedHost)) {
-    return false;
-  }
+  if (!host) return false;
   let parsedHost;
   try {
-    parsedHost = new URL(`${parsed.protocol}//${trimmedHost}`);
+    parsedHost = new URL(`${parsed.protocol}//${host}`);
   } catch {
     return false;
   }
@@ -391,6 +395,7 @@ export function createBridgeController(deps = {}) {
 
   const sseClients = new Map();
 
+  let characterSelected = false;
   let controlState = {
     characterId: 'langcore',
     expressionId: 'default',
@@ -605,11 +610,18 @@ export function createBridgeController(deps = {}) {
     return st;
   }
 
+  // A late SSE subscription must not replace the OBS URL's ?pkg= or ?char=
+  // with the bridge's implicit default before Studio actually selects a pack.
+  function streamControl() {
+    return characterSelected ? controlState : { ...controlState, characterId: undefined };
+  }
+
   function updateControl(patch) {
     const clean = sanitizeControlPatch(patch);
     if (!clean) {
       return controlState;
     }
+    if (clean.characterId !== undefined) characterSelected = true;
     const charChanged =
       clean.characterId !== undefined && clean.characterId !== controlState.characterId;
     const exprChanged =
@@ -639,7 +651,7 @@ export function createBridgeController(deps = {}) {
       calibrateSeq: clean.calibrateSeq ?? controlState.calibrateSeq,
       trackingConfig: nextTrackingConfig,
     };
-    broadcastEvent('control', controlState);
+    broadcastEvent('control', streamControl());
     return controlState;
   }
 
@@ -656,6 +668,15 @@ export function createBridgeController(deps = {}) {
   function middleware(req, res, next) {
     const urlPath = (req.url || '').split('?')[0];
     if (!urlPath.startsWith('/api/iphone/')) {
+      // A navigation normally omits Origin. Check the same-origin POST that the
+      // iPhone controls will send, including addresses assigned to this machine.
+      if ((req.method === 'GET' || req.method === 'HEAD') && req.headers?.accept?.includes('text/html')) {
+        const host = bridgeAuthority(req.headers);
+        const protocol = req.socket?.encrypted ? 'https://' : 'http://';
+        if (host && isAllowedBridgeOrigin({ headers: { host, origin: protocol + host } }, getLanIps())) {
+          res.appendHeader('Server-Timing', 'langcore-iphone');
+        }
+      }
       next();
       return;
     }
@@ -721,10 +742,10 @@ export function createBridgeController(deps = {}) {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
+        ...(req.httpVersionMajor === 2 ? {} : { Connection: 'keep-alive' }),
         'X-Accel-Buffering': 'no',
       });
-      if (req.socket && typeof req.socket.setNoDelay === 'function') {
+      if (req.httpVersionMajor !== 2 && typeof req.socket?.setNoDelay === 'function') {
         req.socket.setNoDelay(true);
       }
       if (typeof res.flushHeaders === 'function') {
@@ -740,7 +761,7 @@ export function createBridgeController(deps = {}) {
       sseClients.set(res, heartbeat);
       try {
         res.write(`event: status\ndata: ${JSON.stringify(getStatus())}\n\n`);
-        res.write(`event: control\ndata: ${JSON.stringify(controlState)}\n\n`);
+        res.write(`event: control\ndata: ${JSON.stringify(streamControl())}\n\n`);
       } catch {
         removeSseClient(res);
         return;

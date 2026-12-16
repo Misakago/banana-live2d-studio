@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
+import { connect, createServer } from 'node:http2';
 import {
   createBridgeController,
   isAllowedBridgeOrigin,
@@ -819,6 +820,65 @@ test('POST /api/iphone/connect returns HTTP 409 { ok: false } when interrupted b
   bridge.close();
 });
 
+test('HTTP/2 advertises the iPhone bridge and checks controls using :authority without Host', async t => {
+  const bridge = createBridgeController({ getLocalLanIps: () => ['198.18.0.1'] });
+  const server = createServer((req, res) => bridge.middleware(req, res, () => res.end()));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const client = connect(`http://127.0.0.1:${server.address().port}`);
+  t.after(() => {
+    client.close();
+    server.close();
+    bridge.close();
+  });
+
+  async function request(method, authority, origin) {
+    const post = method === 'POST';
+    const stream = client.request({
+      ':method': method,
+      ':authority': authority,
+      ':path': post ? '/api/iphone/control' : '/index.html',
+      ...(post ? { origin } : { accept: 'text/html' }),
+    });
+    if (post) stream.end('{}');
+    stream.resume();
+    const [headers] = await once(stream, 'response');
+    return headers;
+  }
+
+  const lan = '192.168.1.10:5179';
+  assert.equal((await request('GET', '127.0.0.1:5179'))['server-timing'], 'langcore-iphone');
+  assert.equal((await request('HEAD', '198.18.0.1:5179'))['server-timing'], 'langcore-iphone');
+  assert.equal((await request('GET', 'example.org'))['server-timing'], undefined);
+  assert.equal((await request('POST', lan, `http://${lan}`))[':status'], 200);
+  assert.equal((await request('POST', lan, 'http://192.168.1.11:5179'))[':status'], 403);
+  assert.equal((await request('POST', 'example.org', 'http://example.org'))[':status'], 403);
+
+  const events = client.request({ ':path': '/api/iphone/stream', ':authority': lan });
+  try {
+    const [headers] = await once(events, 'response');
+    assert.equal(headers[':status'], 200);
+    assert.match(headers['content-type'], /^text\/event-stream/);
+    const [first] = await once(events, 'data');
+    assert.match(first.toString(), /^event: status/);
+  } finally {
+    events.close();
+  }
+});
+
+test('iPhone bridge rejects malformed, duplicate or conflicting HTTP/2 authorities', () => {
+  const host = '192.168.1.10:5179';
+  const origin = `https://${host}`;
+  for (const headers of [
+    { origin, ':authority': host + '/path' },
+    { origin, ':authority': [host, 'example.org'] },
+    { origin, host, ':authority': 'example.org' },
+    { origin, host: 'example.org', ':authority': host },
+  ]) {
+    assert.equal(isAllowedBridgeOrigin({ headers }), false);
+  }
+});
+
 test('mutating bridge endpoints enforce local Origin checks and whitelist control fields', async () => {
   const timers = createFakeTimers();
   const sock = createMockUdpSocket();
@@ -964,6 +1024,17 @@ test('mutating bridge endpoints enforce local Origin checks and whitelist contro
   });
   assert.equal(nullBodyRes.statusCode, 400);
   assert.equal(JSON.parse(nullBodyRes.body).error, 'INVALID_IPV4');
+
+  // Only an explicit Studio selection can override an OBS URL's package,
+  // including when a legacy webview subscribes after the initial load.
+  const latest = client => client.events.findLast(e => e.event === 'control').data;
+  await invokeHttp('POST', '/api/iphone/control', '{"basePartVisibility":{"hat":false}}');
+  assert.equal(latest(sse).characterId, undefined);
+  assert.equal(latest(createMockSseClient(bridge)).characterId, undefined);
+  await invokeHttp('POST', '/api/iphone/control', '{"characterId":"langcore"}');
+  assert.equal(latest(createMockSseClient(bridge)).characterId, 'langcore');
+  assert.deepEqual(latest(sse).basePartVisibility, { hat: false });
+  sse.events.length = 0;
 
   // Control patch strips unknown fields, invalid types, and prototype-pollution keys
   const maliciousPayload =
