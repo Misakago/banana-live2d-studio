@@ -53,6 +53,12 @@ Studio は Cubism SDK を使わず TypeScript + WebGL2 で動作します。
 - `parts`：パーツ ID 単位でローカル `[0, 1] × [0, 1]` UV 空間の 4×4 格子を上書きします（頭部付属パーツのみ対象）。
 - 各グループ／パーツは最大 9 姿勢（`center`, `left`, `right`, `up`, `down`, `upLeft`, `upRight`, `downLeft`, `downRight`）を受け取り、各姿勢は `{ dx: number[16], dy: number[16] }`（行優先のピクセル差分）で指定します。斜め 4 隅を省略すると `gx + gy - g0` で合成されます。
 
+#### 既存パックの頭飾りを移行する
+
+[`prop_*` の分類処理](../src/engine/partRole.ts)では、`hat` と `helmet` を独立した単語として判定するようになりました。`prop_tophat` や `prop_sunhat` は既定で浮遊する小物になります。`head9Axis.parts` がこれらのパーツを直接参照している場合や、`head9Axis.groups` のいずれかのグループで頭部にバインドできるパーツがなくなった場合は、パック全体を読み込めません。
+
+元の ID と格子を維持するには、`rig.json` の `parts` 配列で該当する頭飾りに `"attach": "head"` を追加します。`pack.json` の `props` だけを変更してもバインドは復元されません。`prop_sunhat` を `prop_sun_hat` に変更し、その ID への参照をすべて更新する方法もあります。
+
 ### パーツ単位の `angleOpacity` と `zShiftByAngleX`
 
 - `angleOpacity`：`{ x?: AxisRule, y?: AxisRule }`。各軸で `minOpacity`（既定 `0`）、`maxOpacity`（既定 `1`）、度数区間 `fadeInStart`/`fadeInEnd`、`fadeOutStart`/`fadeOutEnd`（目安 `[-30, 30]`）を指定します。9 軸オフ時は `(0°, 0°)` で評価されます。

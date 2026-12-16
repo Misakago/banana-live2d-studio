@@ -53,6 +53,12 @@ A `rig.json` manifest can opt into data-driven 3×3 head warp grids, angle-drive
 - `parts`: keyed by part ID, evaluated in each part's local `[0, 1] × [0, 1]` UV space and validated against the same head-attached part eligibility in both the parser and renderer.
 - Each group or part grid set accepts up to nine keyform poses — `center`, `left`, `right`, `up`, `down`, `upLeft`, `upRight`, `downLeft`, `downRight` — where each pose provides `{ dx: number[16], dy: number[16] }` (row-major 4×4 cubic Bézier control-point deltas in canvas pixels). Omitted diagonal corners are synthesized as `gx + gy - g0`.
 
+#### Migrating headwear in existing packs
+
+The [`prop_*` classifier](../src/engine/partRole.ts) now matches `hat` and `helmet` as separate tokens. Parts named `prop_tophat` or `prop_sunhat` now float by default. The pack fails to load if `head9Axis.parts` references one of these parts directly or if a group in `head9Axis.groups` loses its last eligible head part.
+
+To keep the ID and grid, add `"attach": "head"` to the headwear entry in the `parts` array of `rig.json`. Changing only `props` in `pack.json` leaves the binding unresolved. Alternatively, rename `prop_sunhat` to `prop_sun_hat` and update every reference to that ID.
+
 ### Per-part `angleOpacity` and `zShiftByAngleX`
 
 - `angleOpacity`: `{ x?: AxisRule, y?: AxisRule }`, where each axis rule accepts `minOpacity` (default `0`), `maxOpacity` (default `1`), `fadeInStart`/`fadeInEnd`, and `fadeOutStart`/`fadeOutEnd` in degrees (typically within `[-30, 30]`). When 9-axis is toggled off, `angleOpacity` evaluates at neutral `(0°, 0°)` so profile overlays stay hidden.

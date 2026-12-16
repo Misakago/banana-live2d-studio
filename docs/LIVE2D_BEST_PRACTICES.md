@@ -48,6 +48,12 @@
 - `parts`：按部件 ID 覆盖局部 `[0, 1] × [0, 1]` UV 空间的 4×4 网格，同样在解析与渲染阶段均要求目标属于头部附属角色部件。
 - 每个组或部件可配置最多 9 个关键姿态：`center`、`left`、`right`、`up`、`down`、`upLeft`、`upRight`、`downLeft`、`downRight`，每个姿态为 `{ dx: number[16], dy: number[16] }`（行优先 4×4 控制点画布像素增量）。省略四角时自动按 `gx + gy - g0` 双线性合成。
 
+#### 迁移旧角色包的头饰
+
+[`prop_*` 分类规则](../src/engine/partRole.ts)现在按独立词段识别 `hat` 和 `helmet`。`prop_tophat`、`prop_sunhat` 默认变为悬浮道具。如果 `head9Axis.parts` 直接引用了这些部件，或某个 `head9Axis.groups` 分组因此没有可绑定的头部部件，整个角色包都会加载失败。
+
+在 `rig.json` 的 `parts` 数组中找到对应头饰，添加 `"attach": "head"` 即可保留原 ID 和九轴网格。只改 `pack.json` 的 `props` 无法恢复绑定。也可以将 `prop_sunhat` 改为 `prop_sun_hat`，并同步更新所有引用该 ID 的地方。
+
 ### 2. 部件级 `angleOpacity` 与 `zShiftByAngleX`
 
 - `angleOpacity`：`{ x?: AxisRule, y?: AxisRule }`，每个轴向规则支持 `minOpacity`（默认 `0`）、`maxOpacity`（默认 `1`）以及度数区间 `fadeInStart`/`fadeInEnd`、`fadeOutStart`/`fadeOutEnd`（常用范围 `[-30, 30]`）。关闭九轴开关时会在中性姿态 `(0°, 0°)` 求值，防止侧脸阴影等覆盖层突兀显现。
