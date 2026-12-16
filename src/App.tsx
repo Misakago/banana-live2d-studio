@@ -75,6 +75,7 @@ import {
 } from './bridge/miniStagePip';
 import { Live2DPhysicsEngine } from './engine/physics';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
+import { createLiveParamStore } from './engine/liveParamStore';
 import {
   applyCursorGazeParams,
   computeCursorGazeTargets,
@@ -635,7 +636,7 @@ export function App() {
 
   const [partStates, setPartStates] = useState<Record<string, { visible: boolean; opacity: number }>>({});
   const [exprPartOverrides, setExprPartOverrides] = useState<Record<string, boolean>>({});
-  const [uiParams, setUiParams] = useState<ParamValues>(() => createDefaultParams());
+  const liveParamStoreRef = useLazyRef(() => createLiveParamStore(createDefaultParams()));
   const [cameraStarting, setCameraStarting] = useState(false);
   const [gyroActive, setGyroActive] = useState(false);
   const [audioActive, setAudioActive] = useState(false);
@@ -657,6 +658,8 @@ export function App() {
   const [miniStageBusy, setMiniStageBusy] = useState(false);
   const [holoCardOpen, setHoloCardOpen] = useState<boolean>(() => initialQueryRef.current.holoCard);
   const [sarCardOpen, setSarCardOpen] = useState(false);
+  // The inspector is still interactive while the SAR module is downloading.
+  const [sarModalOpen, setSarModalOpen] = useState(false);
   const [sarCardItem, setSarCardItem] = useState<string | undefined>(undefined);
   const [holoCardSettings, setHoloCardSettings] = useState<HoloCardSettings>(() =>
     readCardSettings(initialQueryRef.current.holoCard ? new URLSearchParams(window.location.search) : undefined)
@@ -988,6 +991,7 @@ export function App() {
   petStatusRef.current = petStatus;
   const petOpenRef = useRef(petStatus.open);
   petOpenRef.current = petStatus.open;
+  const petCalibrationRef = useRef<string | null>(null);
   const suppressNextCharSyncRef = useRef(false);
   const prevPetOpenForSyncRef = useRef(false);
   const partStatesRef = useRef(partStates);
@@ -1212,7 +1216,7 @@ export function App() {
   const applyHistorySnapshot = useCallback((snap: HistorySnapshot) => {
     targetExprRef.current = null;
     manualParamsRef.current = { ...snap.params };
-    setUiParams({ ...snap.params });
+    liveParamStoreRef.current.replace(snap.params);
     setActiveExpressionId(snap.activeExpressionId);
     setActiveVowelId(snap.activeVowelId);
     const nextOverrides = snap.exprPartOverrides ? { ...snap.exprPartOverrides } : {};
@@ -1234,7 +1238,7 @@ export function App() {
         nextOverrides
       ),
     });
-  }, [computeEffectiveVisibility, manualParamsRef, physicsRef, pushSharedControl]);
+  }, [computeEffectiveVisibility, liveParamStoreRef, manualParamsRef, physicsRef, pushSharedControl]);
 
   const handleUndo = useCallback(() => {
     const prev = undoStackRef.current.pop();
@@ -1321,6 +1325,7 @@ export function App() {
       const sock = new PetBridgeSocket('studio', (msg: PetBridgeMessage) => {
         if (msg.type === 'pet:status') {
           const prev = petStatusRef.current;
+          if (!msg.status.open || !msg.status.webcamActive) petCalibrationRef.current = null;
           petStatusRef.current = msg.status;
           petOpenRef.current = msg.status.open;
           setPetStatus(msg.status);
@@ -1355,6 +1360,10 @@ export function App() {
         } else if (msg.type === 'pet:telemetry') {
           if (petOpenRef.current) {
             setTelemetry(msg.telemetry);
+            if (msg.calibrationId && msg.calibrationId === petCalibrationRef.current) {
+              petCalibrationRef.current = null;
+              showToast(messagesRef.current.toastCalibrated);
+            }
           }
         }
       });
@@ -1370,7 +1379,7 @@ export function App() {
       petSocketRef.current?.dispose();
       petSocketRef.current = null;
     };
-  }, [dismissStageOverlays, handleExitHoloCard, isObsMode, restorePrivacyMode]);
+  }, [dismissStageOverlays, handleExitHoloCard, isObsMode, restorePrivacyMode, showToast]);
 
   useEffect(() => {
     const wasOpen = prevPetOpenForSyncRef.current;
@@ -2393,7 +2402,7 @@ export function App() {
           uiSyncAccum += dt;
           if (uiSyncAccum >= 0.08) {
             uiSyncAccum = 0;
-            setUiParams({ ...manualParamsRef.current });
+            liveParamStoreRef.current.syncLive(manualParamsRef.current);
           }
         }
         return;
@@ -2546,7 +2555,9 @@ export function App() {
             uiSyncAccum = 0;
             // While the main character holds its pose, the panel must keep showing the frame
             // that is still being edited (it drives the linked guests).
-            setUiParams(castActive && !cast.main.linked ? { ...working } : { ...finalParams });
+            liveParamStoreRef.current.syncLive(
+              castActive && !cast.main.linked ? working : finalParams
+            );
           }
           if (latestTelemetry) {
             hadLiveTelemetry = true;
@@ -2601,7 +2612,7 @@ export function App() {
         // Ignore if PiP window was already torn down
       }
     };
-  }, [audioRef, drawLandmarksOverlay, guestRuntimesRef, gyroTrackerRef, initialQueryRef, iphoneTrackerRef, isObsMode, liveParamsRef, mainHeldParamsRef, mainScratchParamsRef, mainViewRef, manualParamsRef, obsDecodedControlRef, obsDecodedFinalRef, physicsRef, pipWindow, stageViewRef, trackerRef, workingParamsRef]);
+  }, [audioRef, drawLandmarksOverlay, guestRuntimesRef, gyroTrackerRef, initialQueryRef, iphoneTrackerRef, isObsMode, liveParamStoreRef, liveParamsRef, mainHeldParamsRef, mainScratchParamsRef, mainViewRef, manualParamsRef, obsDecodedControlRef, obsDecodedFinalRef, physicsRef, pipWindow, stageViewRef, trackerRef, workingParamsRef]);
 
   const clearCamera = useCallback(() => {
     cameraStartRef.current = null;
@@ -2748,7 +2759,7 @@ export function App() {
         };
         targetExprRef.current = null;
         Object.assign(manualParamsRef.current, resetFacialParams);
-        setUiParams((prev) => ({ ...prev, ...resetFacialParams }));
+        liveParamStoreRef.current.patch(resetFacialParams);
         exprPartOverridesRef.current = {};
         setExprPartOverrides({});
         setActiveExpressionId('default');
@@ -2757,7 +2768,7 @@ export function App() {
       setTargetCharacterId(nextPack.id);
       setLoadError(null);
     },
-    [targetCharacterId, shownCharacterId, loadError, manualParamsRef, retryCharacterLoad]
+    [targetCharacterId, shownCharacterId, loadError, manualParamsRef, liveParamStoreRef, retryCharacterLoad]
   );
 
   const handleTransformCharacter = useCallback(() => {
@@ -3337,7 +3348,7 @@ export function App() {
     const expression = targetExprRef.current;
     Object.assign(manualParamsRef.current, expression, params);
     targetExprRef.current = null;
-    setUiParams((prev) => ({ ...prev, ...expression, ...params }));
+    liveParamStoreRef.current.patch(expression ? { ...expression, ...params } : params);
     if (petOpenRef.current) {
       petSocketRef.current?.send({
         type: 'frame:params',
@@ -3349,7 +3360,7 @@ export function App() {
         },
       });
     }
-  }, [manualParamsRef]);
+  }, [liveParamStoreRef, manualParamsRef]);
 
   const handleChangeHead = useCallback((angles: HeadAngles) => {
     const current = { ...manualParamsRef.current, ...targetExprRef.current };
@@ -3387,13 +3398,11 @@ export function App() {
       targetExprRef.current = Object.keys(target).length > 0 ? target : null;
     }
     if (groupId === 'physics') physicsRef.current.reset();
-    setUiParams((prev) => {
-      const next = { ...prev };
-      for (const def of defs) next[def.id] = def.defaultValue;
-      return next;
-    });
+    const resetPatch: Partial<ParamValues> = {};
+    for (const def of defs) resetPatch[def.id] = def.defaultValue;
+    liveParamStoreRef.current.patch(resetPatch);
     showToast(t.toastParamsReset, { canUndo: true });
-  }, [capabilities, manualParamsRef, physicsRef, pushHistory, showToast, t.reset, t.toastParamsReset]);
+  }, [capabilities, liveParamStoreRef, manualParamsRef, physicsRef, pushHistory, showToast, t.reset, t.toastParamsReset]);
 
   const handleResetParams = useCallback(() => {
     pushHistory(t.reset);
@@ -3405,7 +3414,7 @@ export function App() {
     setExprPartOverrides({});
     setActiveExpressionId('default');
     setActiveVowelId('REST');
-    setUiParams(def);
+    liveParamStoreRef.current.replace(def);
     if (petOpenRef.current) {
       petSocketRef.current?.send({
         type: 'state:sync',
@@ -3417,7 +3426,7 @@ export function App() {
       });
     }
     showToast(t.toastParamsReset, { canUndo: true });
-  }, [buildPetSyncState, manualParamsRef, physicsRef, pushHistory, showToast, t.reset, t.toastParamsReset]);
+  }, [buildPetSyncState, liveParamStoreRef, manualParamsRef, physicsRef, pushHistory, showToast, t.reset, t.toastParamsReset]);
 
   const handleResetView = useCallback(() => {
     setRenderOptions((p) => ({
@@ -3467,8 +3476,10 @@ export function App() {
 
   const handleCalibrate = useCallback(() => {
     if (petOpenRef.current) {
-      petSocketRef.current?.send({ type: 'tracking:command', action: 'calibrate' });
-      showToast(t.toastCalibrated);
+      // Telemetry is broadcast to every Studio. Only confirm our latest request.
+      const calibrationId = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      petCalibrationRef.current = calibrationId;
+      petSocketRef.current?.send({ type: 'tracking:command', action: 'calibrate', calibrationId });
       return;
     }
     trackerRef.current.calibrateNeutral();
@@ -4424,7 +4435,7 @@ export function App() {
         };
         targetExprRef.current = null;
         Object.assign(manualParamsRef.current, resetFacialParams);
-        setUiParams((prev) => ({ ...prev, ...resetFacialParams }));
+        liveParamStoreRef.current.patch(resetFacialParams);
         exprPartOverridesRef.current = {};
         setExprPartOverrides({});
         setActiveExpressionId('default');
@@ -4453,7 +4464,7 @@ export function App() {
         agentDriverRef.current = null;
       }
     };
-  }, [computeEffectiveVisibility, isObsMode, obsBridgeChecked, obsStudioConnected, pushSharedControl]);
+  }, [computeEffectiveVisibility, isObsMode, liveParamStoreRef, obsBridgeChecked, obsStudioConnected, pushSharedControl]);
 
   useEffect(() => {
     const obsMirrorStreaming =
@@ -5415,7 +5426,8 @@ export function App() {
                 capabilities={capabilities}
                 head9AxisEnabled={renderOptions.head9AxisEnabled ?? true}
                 onToggleHead9Axis={handleToggleHead9Axis}
-                params={uiParams}
+                paramStore={liveParamStoreRef.current}
+                paramsActive={!desktopChromeOff && !sarModalOpen}
                 onChangeParam={handleChangeParam}
                 onChangeHead={trackingMode === 'manual' ? handleChangeHead : undefined}
                 onResetParamGroup={handleResetParamGroup}
@@ -5493,7 +5505,8 @@ export function App() {
           audioStarting={audioStarting}
           videoRef={videoRef}
           overlayCanvasRef={overlayCanvasRef}
-          params={uiParams}
+          paramStore={liveParamStoreRef.current}
+          paramsActive={!mobileChromeOff && !sarModalOpen}
           onChangeParam={handleChangeParam}
           onChangeHead={trackingMode === 'manual' ? handleChangeHead : undefined}
           onResetParams={handleResetParams}
@@ -5598,6 +5611,7 @@ export function App() {
               remoteItems={sarRemoteItems}
               head9AxisEnabled={renderOptions.head9AxisEnabled ?? true}
               onClose={handleCloseSarCard}
+              onModalChange={setSarModalOpen}
             />
           </Suspense>
         )}

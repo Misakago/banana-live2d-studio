@@ -10,19 +10,22 @@ import {
   Wind,
 } from 'lucide-react';
 import {
-  type ParamDefinition,
   type ParamGroupId,
   type ParamId,
-  type ParamValues,
   type PhysicsConfig,
   type RigCapabilities,
   type RigManifest,
 } from '../types/live2d';
-import { StudioSlider } from './StudioSlider';
-import { HeadDirectionPad } from './HeadDirectionPad';
+import type { LiveParamStore } from '../engine/liveParamStore';
 import type { HeadAngles } from './headDirections';
 import { useI18n } from '../i18n/translations';
-import { Head9AxisToggle, LayerEditor, PhysicsEditor } from './StudioEditors';
+import {
+  Head9AxisToggle,
+  LayerEditor,
+  LiveHeadDirectionPad,
+  LiveParamSliderRow,
+  PhysicsEditor,
+} from './StudioEditors';
 import { SpeechPanel, useSpeechDict } from './SpeechPanel';
 import { useStudioExtras } from './studioI18nExtras';
 import { filterParamDefinitionsForCapabilities } from './studioPanelModel';
@@ -37,7 +40,8 @@ interface InspectorPanelProps {
   head9AxisEnabled: boolean;
   onToggleHead9Axis: () => void;
   revealGroup?: ParamGroupId;
-  params: ParamValues;
+  paramStore: LiveParamStore;
+  paramsActive?: boolean;
   onChangeHead?: (angles: HeadAngles) => void;
   onChangeParam: (id: ParamId, value: number) => void;
   onResetParamGroup: (groupId: ParamGroupId) => void;
@@ -55,32 +59,6 @@ interface InspectorPanelProps {
 }
 
 const PARAM_GROUP_ORDER: ParamGroupId[] = ['head', 'eyes', 'mouth', 'brows', 'body', 'physics'];
-const ParamSliderRow: React.FC<{
-  def: ParamDefinition;
-  label: string;
-  value: number;
-  onChangeParam: (id: ParamId, value: number) => void;
-}> = React.memo(({ def, label, value, onChangeParam }) => {
-  const handleChange = useCallback(
-    (v: number) => onChangeParam(def.id, v),
-    [def.id, onChangeParam]
-  );
-
-  return (
-    <StudioSlider
-      parameterId={def.id}
-      label={label}
-      value={value}
-      min={def.min}
-      max={def.max}
-      step={def.step}
-      defaultValue={def.defaultValue}
-      unit={def.unit}
-      readOnly={def.readOnlyPhysics}
-      onChange={handleChange}
-    />
-  );
-});
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
   ({
@@ -92,7 +70,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
     head9AxisEnabled,
     onToggleHead9Axis,
     revealGroup,
-    params,
+    paramStore,
+    paramsActive = true,
     onChangeHead,
     onChangeParam,
     onResetParamGroup,
@@ -267,7 +246,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
                       {!isCollapsed && (
                         <div className="px-3 py-1.5 flex flex-col gap-0.5">
                           {groupId === 'head' && onChangeHead && (
-                            <HeadDirectionPad x={params.ParamAngleX} y={params.ParamAngleY} onChange={onChangeHead} />
+                            <LiveHeadDirectionPad
+                              paramStore={paramStore}
+                              active={paramsActive}
+                              onChange={onChangeHead}
+                            />
                           )}
                           {groupId === 'head' && (
                             <Head9AxisToggle
@@ -277,11 +260,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
                             />
                           )}
                           {items.map((def) => (
-                            <ParamSliderRow
+                            <LiveParamSliderRow
                               key={def.id}
                               def={def}
                               label={t.paramLabels[def.id] ?? def.labelZh}
-                              value={params[def.id]}
+                              paramStore={paramStore}
+                              active={paramsActive}
                               onChangeParam={onChangeParam}
                             />
                           ))}

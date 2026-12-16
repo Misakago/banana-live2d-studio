@@ -13,8 +13,9 @@ const icons = [
 ];
 
 export const HeadDirectionPad = React.memo(function HeadDirectionPad({
-  x, y, onChange,
+  ref, x, y, onChange,
 }: {
+  ref?: React.Ref<HTMLDivElement>;
   x: number;
   y: number;
   onChange: (angles: HeadAngles) => void;
@@ -34,6 +35,7 @@ export const HeadDirectionPad = React.memo(function HeadDirectionPad({
 
   return (
     <div
+      ref={ref}
       role="group"
       aria-label={t.paramGroups.head}
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"

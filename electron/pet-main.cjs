@@ -14,6 +14,7 @@ const {
   resolveLockedPassthroughState,
   shouldForwardLockedMouseEvents,
 } = require('./petInput.cjs');
+const { applyPetBackgroundThrottling } = require('./petThrottling.cjs');
 
 let platformInput = null;
 let win32Api = null;
@@ -100,6 +101,7 @@ lockedForwardFallback = shouldForwardLockedMouseEvents({
 let win = null;
 let tray = null;
 let cursorTimer = null;
+let playbackTimer = null;
 let gestureTimer = null;
 let saveBoundsTimer = null;
 let isQuitting = false;
@@ -307,6 +309,7 @@ function setWindowVisible(visible) {
   const next = Boolean(visible);
   trayState.visible = next;
   if (next) {
+    applyPetBackgroundThrottling(win, true);
     applyWin32FramelessFix(win, true);
     applyWindowShape(win);
     applyContentProtection(win, trayState.captureProtected);
@@ -323,6 +326,8 @@ function setWindowVisible(visible) {
     if (trayState.clickThroughLocked) {
       setWindowIgnoreMouseEvents(true, lockedForwardFallback);
     }
+    // Chromium ignores the widget's hide transition while throttling is disabled.
+    applyPetBackgroundThrottling(win, false);
     win.hide();
     stopCursorPolling();
   }
@@ -542,6 +547,19 @@ function setupMediaPermissions() {
 }
 
 function setupIpc() {
+  // Chromium coalesces hidden page timers to seconds. Only wake the renderer
+  // when its current clip is due, never run a background animation clock.
+  ipcMain.on('pet:playback-deadline', (event, id, delay) => {
+    if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
+    clearTimeout(playbackTimer);
+    playbackTimer = null;
+    if (delay === null || !Number.isFinite(delay) || !Number.isSafeInteger(id)) return;
+    playbackTimer = setTimeout(() => {
+      playbackTimer = null;
+      if (!event.sender.isDestroyed()) event.sender.send('pet:playback-due', id);
+    }, Math.max(1, Math.min(delay, 2_147_483_647)));
+  });
+
   ipcMain.on('pet:set-passthrough', (_event, passthrough, ctrlUnlockArmed) => {
     applyPassthrough(passthrough, Boolean(ctrlUnlockArmed));
   });
@@ -718,6 +736,11 @@ function createPetWindow() {
 
   win.once('ready-to-show', () => {
     if (!win || win.isDestroyed()) return;
+    if (!trayState.visible) {
+      applyPetBackgroundThrottling(win, false);
+      return;
+    }
+    applyPetBackgroundThrottling(win, true);
     applyWin32FramelessFix(win, true);
     applyWindowShape(win);
     applyContentProtection(win, trayState.captureProtected);
@@ -744,9 +767,24 @@ function createPetWindow() {
     process.stderr.write(`[pet-main] render-process-gone: ${details.reason}\n`);
   });
 
+  // A native app hide can leave document.hidden false on macOS. Keep the
+  // renderer and cursor polling in sync even when the tray wasn't involved.
+  const onVisibility = (visible) => {
+    applyPetBackgroundThrottling(win, visible);
+    if (isQuitting || trayState.visible === visible) return;
+    trayState.visible = visible;
+    if (visible) startCursorPolling();
+    else stopCursorPolling();
+    rebuildTrayMenu();
+    sendMainAction({ type: 'visibility-changed', visible });
+  };
+  win.on('show', () => onVisibility(true));
+  win.on('hide', () => onVisibility(false));
   win.on('moved', scheduleSaveBounds);
   win.on('resized', scheduleSaveBounds);
   win.on('closed', () => {
+    clearTimeout(playbackTimer);
+    playbackTimer = null;
     stopGestureLoop(false);
     stopCursorPolling();
     win = null;

@@ -73,10 +73,10 @@ export type PetTrackingCommandAction =
 
 export type PetBridgeMessage =
   | { type: 'state:sync'; state: PetSyncState }
-  | { type: 'tracking:command'; action: PetTrackingCommandAction }
+  | { type: 'tracking:command'; action: PetTrackingCommandAction; calibrationId?: string }
   | { type: 'frame:params'; frame: PetLiveFrame }
   | { type: 'pet:status'; status: PetRuntimeStatus }
-  | { type: 'pet:telemetry'; telemetry: TrackingTelemetry }
+  | { type: 'pet:telemetry'; telemetry: TrackingTelemetry; calibrationId?: string }
   | { type: 'pet:character-changed'; characterId: string }
   | { type: 'studio:connection'; connected: boolean }
   | { type: 'pet:command'; action: PetCommandAction };
@@ -113,6 +113,7 @@ export interface PetMainStateSnapshot {
 }
 
 export interface PetElectronAPI {
+  schedulePlaybackCheck?: (callback: () => void, delay: number) => () => void;
   setMousePassthrough: (passthrough: boolean, ctrlUnlockArmed?: boolean) => void;
   startDrag: () => void;
   dragMove: () => void;

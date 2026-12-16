@@ -867,3 +867,73 @@ test('AudioLipSyncAnalyzer falls back to global webkitAudioContext when AudioCon
     else delete globalThis.webkitAudioContext;
   }
 });
+
+function petCamera() {
+  const tracker = new WebcamFaceTracker();
+  const video = { currentTime: 100, readyState: 4, videoWidth: 640, videoHeight: 480 };
+  const config = createDefaultTrackingConfig();
+  tracker.running = true;
+  tracker.video = video;
+  function step(time, matrix = createTurnedMatrix()) {
+    video.currentTime = time;
+    tracker.landmarker = {
+      detectForVideo: () => ({
+        faceLandmarks: matrix ? [[{ x: 0.5, y: 0.5 }]] : [],
+        facialTransformationMatrixes: [{ data: matrix }],
+      }),
+    };
+    return tracker.step(config, { petEyeCompensation: true });
+  }
+  return { tracker, video, step };
+}
+
+test('hiding discards decoded frames even during camera startup', () => {
+  for (const started of [false, true]) {
+    const { tracker, video, step } = petCamera();
+    tracker.running = started;
+    if (started) assert.ok(step(100).telemetry.faceDetected);
+    video.currentTime = 101;
+    tracker.discardCachedFrame();
+    tracker.running = true;
+    video.readyState = 0;
+    step(101);
+    video.readyState = 4;
+    const frozen = step(101);
+    assert.equal(frozen.params, null);
+    assert.equal(frozen.telemetry.active, false);
+    assert.ok(step(102).telemetry.faceDetected);
+  }
+});
+
+test('only the latest calibration is confirmed on a fresh valid pose', () => {
+  const { tracker, video, step } = petCamera();
+  const confirmations = [];
+  assert.notEqual(step(100).telemetry.headYaw, 0);
+  tracker.discardCachedFrame();
+  tracker.calibrateOnNextPose(() => assert.fail('superseded calibration'));
+  video.currentTime = 101;
+  tracker.calibrateOnNextPose(tel => confirmations.push(Math.abs(tel.headYaw)));
+  step(101);
+  step(102, null);
+  const invalid = createTurnedMatrix();
+  invalid[0] = NaN;
+  step(103, invalid);
+  assert.deepEqual(confirmations, []);
+
+  assert.equal(Math.abs(step(104).params.ParamAngleX), 0);
+  assert.equal(Math.abs(step(104).telemetry.headYaw), 0);
+  assert.notEqual(step(105, createIdentityMatrix()).telemetry.headYaw, 0);
+  assert.deepEqual(confirmations, [0]);
+});
+
+test('a stopped camera drops pending calibration and accepts a new timeline', () => {
+  const { tracker, video, step } = petCamera();
+  step(100);
+  tracker.discardCachedFrame();
+  tracker.calibrateOnNextPose(() => assert.fail('stale calibration'));
+  tracker.stop();
+  tracker.video = video;
+  tracker.running = true;
+  assert.ok(step(0).telemetry.faceDetected);
+  step(101); // Crossing the previous request time must not revive that request.
+});

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -11,8 +11,19 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { Live2DPartMeta, PhysicsConfig, RigCapabilities, RigManifest } from '../types/live2d';
+import type {
+  Live2DPartMeta,
+  ParamDefinition,
+  ParamId,
+  PhysicsConfig,
+  RigCapabilities,
+  RigManifest,
+} from '../types/live2d';
+import type { LiveParamStore } from '../engine/liveParamStore';
+import { HeadDirectionPad } from './HeadDirectionPad';
+import type { HeadAngles } from './headDirections';
 import { StudioSlider } from './StudioSlider';
+import { observeLiveControl } from './liveControlVisibility';
 import { useI18n } from '../i18n/translations';
 import { CUBISM_EXPORT_COPY } from '../export/cubismPrompt';
 import { PartPreviewModal } from './PartPreviewModal';
@@ -684,3 +695,70 @@ export const Head9AxisToggle: React.FC<Head9AxisToggleProps> = React.memo(
     );
   }
 );
+
+const NOOP_UNSUBSCRIBE = () => {};
+
+function useLiveControlVisibility(active: boolean) {
+  const [visibleOrFocused, setVisibleOrFocused] = useState(false);
+  const ref = useCallback((element: HTMLDivElement | null) => {
+    if (element) return observeLiveControl(element, setVisibleOrFocused);
+  }, []);
+  return { ref, shouldSubscribe: active && visibleOrFocused };
+}
+
+/** Subscribes a single control to one parameter without root React re-renders. */
+export function useLiveParam(
+  store: LiveParamStore,
+  id: ParamId,
+  active = true
+): number {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      active ? store.subscribe(id, onStoreChange) : NOOP_UNSUBSCRIBE,
+    [store, id, active]
+  );
+  const getSnapshot = useCallback(() => store.get(id), [store, id]);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+export const LiveParamSliderRow: React.FC<{
+  def: ParamDefinition;
+  label: string;
+  paramStore: LiveParamStore;
+  active?: boolean;
+  onChangeParam: (id: ParamId, value: number) => void;
+}> = React.memo(({ def, label, paramStore, active = true, onChangeParam }) => {
+  const { ref, shouldSubscribe } = useLiveControlVisibility(active);
+  const value = useLiveParam(paramStore, def.id, shouldSubscribe);
+  const handleChange = useCallback(
+    (v: number) => onChangeParam(def.id, v),
+    [def.id, onChangeParam]
+  );
+
+  return (
+    <StudioSlider
+      ref={ref}
+      parameterId={def.id}
+      label={label}
+      value={value}
+      min={def.min}
+      max={def.max}
+      step={def.step}
+      defaultValue={def.defaultValue}
+      unit={def.unit}
+      readOnly={def.readOnlyPhysics}
+      onChange={handleChange}
+    />
+  );
+});
+
+export const LiveHeadDirectionPad: React.FC<{
+  paramStore: LiveParamStore;
+  active?: boolean;
+  onChange: (angles: HeadAngles) => void;
+}> = React.memo(({ paramStore, active = true, onChange }) => {
+  const { ref, shouldSubscribe } = useLiveControlVisibility(active);
+  const x = useLiveParam(paramStore, 'ParamAngleX', shouldSubscribe);
+  const y = useLiveParam(paramStore, 'ParamAngleY', shouldSubscribe);
+  return <HeadDirectionPad ref={ref} x={x} y={y} onChange={onChange} />;
+});
