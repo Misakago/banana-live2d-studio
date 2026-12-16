@@ -10,9 +10,12 @@ import {
   checkAspectAndScale,
   createStagingStore,
   filterMouthParts,
+  filterPartsByScope,
   hasPngSignature,
+  isEyeLayerId,
   isMouthLayerId,
   planMouthDraw,
+  planPartsDraw,
 } from '../scripts/texture-viewer/model.mjs';
 import {
   createTextureViewerServer,
@@ -57,7 +60,9 @@ function createFixtureWorkspace() {
 
   const partSpecs = [
     { id: 'face_base', zIndex: 10, bounds: { x: 300, y: 100, w: 200, h: 250 }, w: 32, h: 40 },
-    { id: 'eye_R_iris', zIndex: 20, bounds: { x: 360, y: 200, w: 24, h: 24 }, w: 24, h: 24 },
+    { id: 'eye_R_sclera', zIndex: 19, bounds: { x: 356, y: 196, w: 32, h: 28 }, w: 32, h: 28 },
+    { id: 'eye_R_iris', zIndex: 20, bounds: { x: 360, y: 200, w: 24, h: 24 }, w: 24, h: 24, clipBy: 'eye_R_sclera' },
+    { id: 'eye_R_lashes_upper', zIndex: 21, bounds: { x: 354, y: 190, w: 38, h: 20 }, w: 38, h: 20 },
     { id: 'mouth_cavity', zIndex: 35, bounds: { x: 410, y: 270, w: 40, h: 24 }, w: 40, h: 24 },
     { id: 'mouth_tongue', zIndex: 36, bounds: { x: 414, y: 280, w: 32, h: 14 }, w: 32, h: 14, clipBy: 'mouth_cavity' },
     { id: 'mouth_teeth', zIndex: 37, bounds: { x: 412, y: 270, w: 36, h: 10 }, w: 36, h: 10, clipBy: 'mouth_cavity' },
@@ -98,13 +103,21 @@ function createFixtureWorkspace() {
   return { root, publicDir, charsSrcDir, partsDir, rigPath };
 }
 
-test('model: staging store keeps replacements in memory, supports discard, and rejects non-mouth parts', () => {
+test('model: staging store keeps replacements in memory, supports discard, and respects optional allowedIds', () => {
   const revoked = [];
   const store = createStagingStore({ onRevoke: (u) => revoked.push(u) });
 
   assert.equal(isMouthLayerId('mouth_pout'), true);
   assert.equal(isMouthLayerId('face_base'), false);
-  assert.throws(() => store.stage('face_base', { width: 10, height: 10, url: 'blob:1' }));
+  assert.equal(isEyeLayerId('eye_R_iris'), true);
+  assert.equal(isEyeLayerId('mouth_pout'), false);
+
+  const restricted = createStagingStore({ allowedIds: MOUTH_LAYER_IDS });
+  assert.throws(() => restricted.stage('face_base', { width: 10, height: 10, url: 'blob:1' }));
+
+  store.stage('eye_R_iris', { width: 96, height: 96, url: 'blob:eye-1', bytes: new Uint8Array([3]) });
+  assert.equal(store.has('eye_R_iris'), true);
+  assert.equal(store.discard('eye_R_iris'), true);
 
   store.stage('mouth_pout', { width: 80, height: 80, url: 'blob:pout-1', bytes: new Uint8Array([1]) });
   assert.equal(store.count(), 1);
@@ -112,7 +125,7 @@ test('model: staging store keeps replacements in memory, supports discard, and r
 
   // Replacing a staged entry revokes the previous blob URL
   store.stage('mouth_pout', { width: 80, height: 80, url: 'blob:pout-2', bytes: new Uint8Array([2]) });
-  assert.deepEqual(revoked, ['blob:pout-1']);
+  assert.deepEqual(revoked, ['blob:eye-1', 'blob:pout-1']);
   assert.equal(store.get('mouth_pout').url, 'blob:pout-2');
 
   // Invalid stage attempt throws and preserves existing staged entry
@@ -122,7 +135,7 @@ test('model: staging store keeps replacements in memory, supports discard, and r
   // Discard restores Clean state and revokes blob URL
   assert.equal(store.discard('mouth_pout'), true);
   assert.equal(store.count(), 0);
-  assert.deepEqual(revoked, ['blob:pout-1', 'blob:pout-2']);
+  assert.deepEqual(revoked, ['blob:eye-1', 'blob:pout-1', 'blob:pout-2']);
 });
 
 test('model: aspect-ratio check computes effective scale and flags >2% mismatch', () => {
@@ -188,13 +201,29 @@ test('server: mouth-only scope, bad-PNG safety, hi-res save preserving rig.json 
     assert.equal(mouthData.parts.find((p) => p.id === 'mouth_teeth').clipBy, 'mouth_cavity');
     assert.equal(mouthData.parts.find((p) => p.id === 'mouth_tongue').clipBy, 'mouth_cavity');
 
-    // AC1: non-mouth part save is rejected (400)
-    const nonMouthRes = await fetch(`${base}/api/save-part?char=demo&part=face_base`, {
+    // Unknown part save is rejected (404)
+    const unknownRes = await fetch(`${base}/api/save-part?char=demo&part=nonexistent_part`, {
       method: 'POST',
       headers: { 'Content-Type': 'image/png' },
       body: makePng(32, 40),
     });
-    assert.equal(nonMouthRes.status, 400);
+    assert.equal(unknownRes.status, 404);
+
+    // Eye & All-Parts scopes return deterministic zIndex order and eye sclera clipBy
+    const eyesRes = await fetch(`${base}/api/parts?char=demo&scope=eyes`);
+    assert.equal(eyesRes.status, 200);
+    const eyesData = await eyesRes.json();
+    assert.deepEqual(
+      eyesData.parts.map((p) => p.id),
+      ['eye_R_sclera', 'eye_R_iris', 'eye_R_lashes_upper']
+    );
+    assert.equal(eyesData.parts.find((p) => p.id === 'eye_R_iris').clipBy, 'eye_R_sclera');
+
+    const allRes = await fetch(`${base}/api/parts?char=demo&scope=all`);
+    assert.equal(allRes.status, 200);
+    const allData = await allRes.json();
+    assert.equal(allData.parts.length, 10);
+    assert.equal(allData.parts[0].id, 'face_base');
 
     // AC4: bad PNGs (non-PNG, truncated, bad CRC) leave original file byte-identical and create no backup
     const poutPath = path.join(fx.partsDir, 'mouth_pout.png');
@@ -252,6 +281,28 @@ test('server: mouth-only scope, bad-PNG safety, hi-res save preserving rig.json 
     );
     assert.deepEqual(drawAfter.find((p) => p.id === 'mouth_pout').bounds, { x: 420, y: 272, w: 20, h: 20 });
     assert.equal(drawAfter.find((p) => p.id === 'mouth_teeth').clipBy, 'mouth_cavity');
+
+    // Saving a hi-res eye layer replacement preserves rig.json bounds, zIndex, and clipBy: eye_R_sclera
+    const eyeIrisPath = path.join(fx.partsDir, 'eye_R_iris.png');
+    const origEyeHash = sha256(fs.readFileSync(eyeIrisPath));
+    const hiResEye = makePng(96, 96, [80, 120, 240, 255]);
+    const eyeSaveRes = await fetch(`${base}/api/save-part?char=demo&part=eye_R_iris`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png' },
+      body: hiResEye,
+    });
+    assert.equal(eyeSaveRes.status, 200);
+    assert.equal(sha256(fs.readFileSync(eyeIrisPath)), sha256(hiResEye));
+    assert.notEqual(sha256(fs.readFileSync(eyeIrisPath)), origEyeHash);
+    assert.equal(sha256(fs.readFileSync(fx.rigPath)), origRigHash);
+    const eyePlan = planPartsDraw(rigAfter, 'eyes');
+    assert.deepEqual(filterPartsByScope(rigAfter, 'eyes').map((p) => p.id), [
+      'eye_R_sclera',
+      'eye_R_iris',
+      'eye_R_lashes_upper',
+    ]);
+    assert.deepEqual(eyePlan.find((p) => p.id === 'eye_R_iris').bounds, { x: 360, y: 200, w: 24, h: 24 });
+    assert.equal(eyePlan.find((p) => p.id === 'eye_R_iris').clipBy, 'eye_R_sclera');
 
     // Security: cross-origin POST blocked with 403
     const csrfRes = await fetch(`${base}/api/save-part?char=demo&part=mouth_pout`, {

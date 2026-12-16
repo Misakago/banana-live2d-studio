@@ -21,7 +21,7 @@
 
 ## 3. 眼睛残留黑线、袖子或头发边缘被切块？
 - **原因**：原设定图过于复杂或局部重叠严重时，生图模型会在眼白/睫毛交界留下残线。
-- **快速修复**：直接在 `public/characters/<your_pack>/parts/` 中找到对应的单个 PNG（例如 `eye_L_sclera.png` 或 `face_base.png`），用任意画图软件手动擦除 10 秒，保存后刷新浏览器即可立即生效，无需重跑整套流程。若需逐像素检查嘴部 6 层纹理、透明边缘或暂存替换对比，可运行 `npm run texture-viewer`（纯本地工具，不修改 `rig.json`）。
+- **快速修复**：直接在 `public/characters/<your_pack>/parts/` 中找到对应的单个 PNG（例如 `eye_L_sclera.png` 或 `face_base.png`），用任意画图软件手动擦除 10 秒，保存后刷新浏览器即可立即生效，无需重跑整套流程。若需逐像素检查眼睛、嘴部或全部图层的纹理、透明边缘或暂存替换对比，可运行 `npm run texture-viewer`（纯本地工具，不修改 `rig.json`）。
 
 ## 4. 自己制作的角色可以接商单吗？
 
@@ -59,7 +59,7 @@
 
 1. **503 / Image Quota Limits**: Generate 2K/4K part sheets in **Google AI Studio** or **Google Flow**, then drop them into your local workspace for Antigravity / `rigkit` to finish alignment and rigging.
 2. **Green / Cyan Outfits**: Prefer native RGBA transparent PNGs (default in `nb3-live2d-studio`). If falling back to matte keying on green/cyan characters, use a **pure white background + boundary flood-fill** instead of `#00FF00` green screen.
-3. **Minor Artifacts (eye lines / sleeve edges)**: Edit the individual PNG directly under `public/characters/<id>/parts/` and reload — no need to rerun the full pipeline. For inspecting the 6 mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
+3. **Minor Artifacts (eye lines / sleeve edges)**: Edit the individual PNG directly under `public/characters/<id>/parts/` and reload — no need to rerun the full pipeline. For inspecting eye, mouth, or all part layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
 4. **Original work**. You choose the terms for independent artwork and new rig data you own. See the [delivery checklist](./ASSETS_LICENSE.md#original-characters) for paid work, complete exports, the runtime and hosted versions.
 5. **Official capsule**. Apply first and wait for confirmation, include `Fixes #<issue>` in the PR body, keep the pack decoupled under `src/characters/<id>/` + `public/characters/<id>/`, and verify `npm run check:packs && npm test && npm run build`.
 6. **Layers still missing before packing**: see the [missing-layer table](./FAQ_REMAKE.en.md#6-the-agent-says-layers-are-still-missing-before-packing).
