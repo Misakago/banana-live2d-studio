@@ -64,13 +64,22 @@ export interface SarPalette {
 export type SarTexture = 'u_bg' | 'u_mid' | 'u_fg' | 'u_map' | 'u_spec';
 const TEXTURES: SarTexture[] = ['u_bg', 'u_mid', 'u_fg', 'u_map', 'u_spec'];
 
+export interface SarRendererOptions {
+  onContextRestored?: () => void;
+}
+
 export interface SarRenderer {
   upload(name: SarTexture, source: TexImageSource): void;
   draw(frame: SarFrame): void;
+  isContextLost(): boolean;
   dispose(): void;
 }
 
-export function createSarRenderer(canvas: HTMLCanvasElement, look: SarLook): SarRenderer {
+export function createSarRenderer(
+  canvas: HTMLCanvasElement,
+  look: SarLook,
+  options?: SarRendererOptions
+): SarRenderer {
   const gl = canvas.getContext('webgl', {
     alpha: false,
     antialias: false,
@@ -80,73 +89,161 @@ export function createSarRenderer(canvas: HTMLCanvasElement, look: SarLook): Sar
     powerPreference: 'high-performance',
   });
   if (!gl) throw new Error('WebGL unavailable');
+
+  let prog: WebGLProgram | null = null;
+  let vbo: WebGLBuffer | null = null;
+  const locs = new Map<string, WebGLUniformLocation | null>();
+  const tex = new Map<SarTexture, WebGLTexture>();
+  let disposed = false;
+  let contextLost = false;
+  let onContextRestored = options?.onContextRestored;
+
+  const L = (name: string) => {
+    if (!prog) return null;
+    if (!locs.has(name)) locs.set(name, gl.getUniformLocation(prog, name));
+    return locs.get(name) ?? null;
+  };
+  const v3 = (name: string, c: Vec3) => gl.uniform3f(L(name), c[0], c[1], c[2]);
+
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type);
     if (!s) throw new Error('createShader failed');
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader compile failed');
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(s) || 'shader compile failed';
+      gl.deleteShader(s);
+      throw new Error(info);
+    }
     return s;
   };
-  const prog = gl.createProgram();
-  if (!prog) throw new Error('createProgram failed');
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, 'attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0.0,1.0);}'));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, shaderSrc));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link failed');
-  gl.useProgram(prog);
-  const vbo = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const pos = gl.getAttribLocation(prog, 'a_pos');
-  gl.enableVertexAttribArray(pos);
-  gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
 
-  const locs = new Map<string, WebGLUniformLocation | null>();
-  const L = (name: string) => {
-    if (!locs.has(name)) locs.set(name, gl.getUniformLocation(prog, name));
-    return locs.get(name) ?? null;
+  const initGl = () => {
+    let vs: WebGLShader | null = null;
+    let fs: WebGLShader | null = null;
+    let nextProg: WebGLProgram | null = null;
+    let nextVbo: WebGLBuffer | null = null;
+    const nextTex = new Map<SarTexture, WebGLTexture>();
+    try {
+      nextProg = gl.createProgram();
+      if (!nextProg) throw new Error('createProgram failed');
+      vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0.0,1.0);}');
+      fs = compile(gl.FRAGMENT_SHADER, shaderSrc);
+      gl.attachShader(nextProg, vs);
+      gl.attachShader(nextProg, fs);
+      gl.linkProgram(nextProg);
+      gl.deleteShader(vs);
+      vs = null;
+      gl.deleteShader(fs);
+      fs = null;
+      if (!gl.getProgramParameter(nextProg, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(nextProg) || 'link failed');
+      }
+      gl.useProgram(nextProg);
+      nextVbo = gl.createBuffer();
+      if (!nextVbo) throw new Error('createBuffer failed');
+      gl.bindBuffer(gl.ARRAY_BUFFER, nextVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const pos = gl.getAttribLocation(nextProg, 'a_pos');
+      if (pos < 0) throw new Error('a_pos attribute unavailable');
+      gl.enableVertexAttribArray(pos);
+      gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+
+      prog = nextProg;
+      vbo = nextVbo;
+      locs.clear();
+      tex.clear();
+
+      v3('u_edgeBase', look.edgeBase);
+      v3('u_edgeSpec', look.edgeSpec);
+      v3('u_metalTint', look.metalTint);
+      v3('u_auraCol', look.aura);
+      v3('u_sandCol1', look.sand1);
+      v3('u_sandCol2', look.sand2);
+      v3('u_studioCol', look.studio);
+      look.sequins.forEach((c, i) => v3('u_seqCol' + i, c));
+      v3('u_partCol1', look.part1);
+      v3('u_partCol2', look.part2);
+      gl.uniform2f(L('u_astroCenter'), look.astro[0], look.astro[1]);
+      gl.uniform1i(L('u_motifKind'), look.motif);
+      gl.uniform1i(L('u_breakoutOn'), 1);
+      gl.uniform1i(L('u_propEnabled'), 0);
+      gl.uniform2f(L('u_propTip'), 0.5, 0.25);
+      v3('u_propTint', look.edgeSpec);
+      gl.uniform1f(L('u_propGain'), 0);
+      const glints = new Float32Array(60);
+      look.glints.slice(0, 15).forEach((g, i) => glints.set(g, i * 4));
+      gl.uniform4fv(L('u_glints[0]'), glints);
+      gl.uniform1i(L('u_glintCount'), Math.min(15, look.glints.length));
+      gl.uniform4f(L('u_charRect'), ...look.charRect);
+
+      TEXTURES.forEach((name, i) => {
+        gl.uniform1i(L(name), i);
+        const t = gl.createTexture();
+        if (!t) throw new Error('createTexture failed');
+        nextTex.set(name, t);
+        tex.set(name, t);
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      });
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (gl.isContextLost()) {
+        throw new Error('WebGL context lost during initialization');
+      }
+    } catch (err) {
+      if (!gl.isContextLost()) {
+        if (vs) gl.deleteShader(vs);
+        if (fs) gl.deleteShader(fs);
+        nextTex.forEach((t) => gl.deleteTexture(t));
+        if (nextVbo) gl.deleteBuffer(nextVbo);
+        if (nextProg) gl.deleteProgram(nextProg);
+      }
+      prog = null;
+      vbo = null;
+      locs.clear();
+      tex.clear();
+      throw err;
+    }
   };
-  const v3 = (name: string, c: Vec3) => gl.uniform3f(L(name), c[0], c[1], c[2]);
-  v3('u_edgeBase', look.edgeBase);
-  v3('u_edgeSpec', look.edgeSpec);
-  v3('u_metalTint', look.metalTint);
-  v3('u_auraCol', look.aura);
-  v3('u_sandCol1', look.sand1);
-  v3('u_sandCol2', look.sand2);
-  v3('u_studioCol', look.studio);
-  look.sequins.forEach((c, i) => v3('u_seqCol' + i, c));
-  v3('u_partCol1', look.part1);
-  v3('u_partCol2', look.part2);
-  gl.uniform2f(L('u_astroCenter'), look.astro[0], look.astro[1]);
-  gl.uniform1i(L('u_motifKind'), look.motif);
-  gl.uniform1i(L('u_breakoutOn'), 1);
-  gl.uniform1i(L('u_propEnabled'), 0);
-  gl.uniform2f(L('u_propTip'), 0.5, 0.25);
-  v3('u_propTint', look.edgeSpec);
-  gl.uniform1f(L('u_propGain'), 0);
-  const glints = new Float32Array(60);
-  look.glints.slice(0, 15).forEach((g, i) => glints.set(g, i * 4));
-  gl.uniform4fv(L('u_glints[0]'), glints);
-  gl.uniform1i(L('u_glintCount'), Math.min(15, look.glints.length));
-  gl.uniform4f(L('u_charRect'), ...look.charRect);
 
-  const tex = new Map<SarTexture, WebGLTexture>();
-  TEXTURES.forEach((name, i) => {
-    gl.uniform1i(L(name), i);
-    const t = gl.createTexture();
-    if (!t) throw new Error('createTexture failed');
-    tex.set(name, t);
-    gl.activeTexture(gl.TEXTURE0 + i);
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  });
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  try {
+    initGl();
+  } catch (err) {
+    if (!gl.isContextLost()) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    throw err;
+  }
+
+  const handleContextLost = (e: Event) => {
+    e.preventDefault();
+    contextLost = true;
+    prog = null;
+    vbo = null;
+    locs.clear();
+    tex.clear();
+  };
+
+  const handleContextRestored = () => {
+    if (disposed || !contextLost || gl.isContextLost()) return;
+    try {
+      initGl();
+    } catch (err) {
+      console.error(err);
+      return;
+    }
+    contextLost = false;
+    onContextRestored?.();
+  };
+
+  canvas.addEventListener('webglcontextlost', handleContextLost);
+  canvas.addEventListener('webglcontextrestored', handleContextRestored);
 
   const R = new Float32Array(9);
   const RT = new Float32Array(9);
@@ -164,13 +261,18 @@ export function createSarRenderer(canvas: HTMLCanvasElement, look: SarLook): Sar
 
   return {
     upload(name, source) {
+      if (disposed || contextLost || gl.isContextLost() || !prog) return;
       const i = TEXTURES.indexOf(name);
+      const t = tex.get(name);
+      if (i < 0 || !t) return;
       gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, tex.get(name) ?? null);
+      gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     },
     draw(s) {
+      if (disposed || contextLost || gl.isContextLost() || !prog) return;
       const w = canvas.width, h = canvas.height;
+      if (w <= 0 || h <= 0) return;
       const cw = w * look.cardWidth, ch = cw * look.aspect;
       const yawNorm = Math.max(-1, Math.min(1, s.yaw / 24));
       rot(s.yaw, s.pitch, 1.6 * yawNorm);
@@ -218,11 +320,102 @@ export function createSarRenderer(canvas: HTMLCanvasElement, look: SarLook): Sar
       gl.uniformMatrix3fv(L('u_RT'), false, RT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
+    isContextLost() {
+      return disposed || contextLost || gl.isContextLost();
+    },
     dispose() {
-      tex.forEach((t) => gl.deleteTexture(t));
-      gl.deleteBuffer(vbo);
-      gl.deleteProgram(prog);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (disposed) return;
+      disposed = true;
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+      // Loss and failed rebuilds already clear the handles. The context itself may be live.
+      if (!gl.isContextLost()) {
+        tex.forEach((t) => gl.deleteTexture(t));
+        if (vbo) gl.deleteBuffer(vbo);
+        if (prog) gl.deleteProgram(prog);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+      tex.clear();
+      locs.clear();
+      vbo = null;
+      prog = null;
+      contextLost = true;
+      onContextRestored = undefined;
+    },
+  };
+}
+
+export interface SarRecoveryLayers {
+  bg: TexImageSource;
+  fg: TexImageSource;
+  spec: TexImageSource;
+}
+
+export interface SarContextRecovery {
+  /** True when character textures (`u_mid`/`u_map`) must be uploaded even if `paintChar().fresh` is false. */
+  shouldUploadChar(fresh: boolean): boolean;
+  /** Clears the pending forced character upload once `u_mid`/`u_map` have been uploaded to an active context. */
+  markCharUploaded(): void;
+  /** Re-uploads static card textures and schedules a redraw after the display WebGL1 context restores. */
+  handleDisplayRestored(sar: SarRenderer | null, layers: SarRecoveryLayers | null): void;
+  /** Reloads the offscreen Live2D actor rig (cancelling any earlier reload) and redraws after WebGL2 restore. */
+  handleActorRestored(reloadRig: (signal: AbortSignal) => Promise<void>): void;
+  /** Cancels in-flight actor reloads and prevents any further recovery callbacks. */
+  dispose(): void;
+}
+
+export function createSarContextRecovery(options: {
+  isBusy: () => boolean;
+  redraw: () => void;
+  onError?: (err: unknown) => void;
+}): SarContextRecovery {
+  let disposed = false;
+  let forceCharUpload = false;
+  let actorReloadController: AbortController | null = null;
+  let actorReloadSeq = 0;
+
+  return {
+    shouldUploadChar(fresh) {
+      return fresh || forceCharUpload;
+    },
+    markCharUploaded() {
+      forceCharUpload = false;
+    },
+    handleDisplayRestored(sar, layers) {
+      if (disposed || !sar || !layers || sar.isContextLost()) return;
+      sar.upload('u_bg', layers.bg);
+      sar.upload('u_fg', layers.fg);
+      sar.upload('u_spec', layers.spec);
+      forceCharUpload = true;
+      if (!options.isBusy()) options.redraw();
+    },
+    handleActorRestored(reloadRig) {
+      if (disposed) return;
+      actorReloadController?.abort();
+      const controller = new AbortController();
+      actorReloadController = controller;
+      const seq = ++actorReloadSeq;
+      void reloadRig(controller.signal)
+        .then(() => {
+          if (disposed || controller.signal.aborted || seq !== actorReloadSeq) return;
+          forceCharUpload = true;
+          if (!options.isBusy()) options.redraw();
+        })
+        .catch((err: unknown) => {
+          if (disposed || controller.signal.aborted || seq !== actorReloadSeq) return;
+          (options.onError ?? console.error)(err);
+        })
+        .finally(() => {
+          if (actorReloadController === controller) actorReloadController = null;
+        });
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      actorReloadSeq++;
+      actorReloadController?.abort();
+      actorReloadController = null;
+      forceCharUpload = false;
     },
   };
 }
