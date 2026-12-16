@@ -7,7 +7,8 @@ import type {
   RigCapabilities,
 } from './types';
 import { normalizeManifestPartOpacity } from '../engine/eyeLayerOpacity.ts';
-import { isHead9AxisEligiblePart, isTailPartId } from '../engine/partRole.ts';
+import { resolveGripOrder } from '../engine/gripBinding.ts';
+import { PartRole, classifyPartRole, isHead9AxisEligiblePart, isTailPartId } from '../engine/partRole.ts';
 import {
   HEAD_9_AXIS_GROUP_IDS,
   HEAD_9_AXIS_POSE_KEYS,
@@ -503,6 +504,7 @@ export function deriveRigCapabilities(
   head9Axis: RigHead9AxisConfig | null = null
 ): RigCapabilities {
   let catEars = false;
+  let hasEmissiveCatEar = false;
   let tail = false;
   let headFins = false;
   let starryEyes = false;
@@ -512,6 +514,9 @@ export function deriveRigCapabilities(
   for (const p of parts) {
     const id = p.id;
     if (id.startsWith('cat_ear')) catEars = true;
+    if (p.ledGlow !== false && !p.glowOverlay && classifyPartRole(p).role === PartRole.CAT_EAR) {
+      hasEmissiveCatEar = true;
+    }
     if (isTailPartId(id)) tail = true;
     if (id.startsWith('head_fin')) headFins = true;
     if (id.endsWith('_starry')) starryEyes = true;
@@ -520,7 +525,7 @@ export function deriveRigCapabilities(
   }
 
   return {
-    ledGlow: catEars || hasGlowOverlay,
+    ledGlow: hasEmissiveCatEar || hasGlowOverlay,
     tail,
     headFins,
     catEars,
@@ -838,25 +843,36 @@ export function parseRigManifest(
       const glowPhase = asNumber(entry.glowPhase, `parts[${idx}].glowPhase`);
       meta.glowPhase = glowPhase;
     }
+    if (entry.ledGlow !== undefined) {
+      if (typeof entry.ledGlow !== 'boolean') {
+        throw new Error(`Invalid ledGlow on part "${id}": expected boolean`);
+      }
+      if (entry.ledGlow === false) {
+        meta.ledGlow = false;
+      }
+    }
     return meta;
   });
 
-  // Grip targets may come after the source part, so check them after all parts are read.
-  for (const source of parts) {
-    const { grip } = source;
-    if (!grip) continue;
-    const targets = parts.filter((p) => p.id === grip.part);
-    if (targets.length !== 1 || targets[0].grip) {
-      throw new Error(`Invalid grip on "${source.id}": expected one unbound target "${grip.part}"`);
+  // Grip targets may come after the source part or form multi-hop chains, so validate the DAG after all parts are read.
+  const gripOrderedParts = resolveGripOrder(parts);
+  if (gripOrderedParts.length > 0) {
+    const partById = new Map<string, Live2DPartMeta>();
+    for (const part of parts) {
+      if (!partById.has(part.id)) partById.set(part.id, part);
     }
-    const [gx, gy] = grip.at;
-    if (gx < 0 || gy < 0 || gx > canvasWidth || gy > canvasHeight) {
-      throw new Error(`Invalid grip on "${source.id}": point outside canvas`);
-    }
-    for (const part of [source, targets[0]]) {
-      const { x, y, w, h } = part.bounds;
-      if (gx < x || gy < y || gx > x + w || gy > y + h) {
-        throw new Error(`Invalid grip on "${source.id}": point outside "${part.id}" bounds`);
+    for (const source of gripOrderedParts) {
+      const grip = source.grip!;
+      const target = partById.get(grip.part)!;
+      const [gx, gy] = grip.at;
+      if (gx < 0 || gy < 0 || gx > canvasWidth || gy > canvasHeight) {
+        throw new Error(`Invalid grip on "${source.id}": point outside canvas`);
+      }
+      for (const part of [source, target]) {
+        const { x, y, w, h } = part.bounds;
+        if (gx < x || gy < y || gx > x + w || gy > y + h) {
+          throw new Error(`Invalid grip on "${source.id}": point outside "${part.id}" bounds`);
+        }
       }
     }
   }
@@ -891,7 +907,7 @@ export function parseRigManifest(
     parts
       .map(
         (p) =>
-          `${p.id}:${p.group}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}${p.grip ? `:${p.grip.part}@${p.grip.at.join(',')}` : ''}${p.angleOpacity ? `:ao(${fingerprintPartAngleOpacity(p.angleOpacity)})` : ''}${p.zShiftByAngleX ? `:zs(${p.zShiftByAngleX.neg},${p.zShiftByAngleX.pos},${p.zShiftByAngleX.threshold})` : ''}${p.physicsScale !== undefined ? `:ps(${p.physicsScale})` : ''}${p.attach ? `:att(${p.attach})` : ''}${p.overBangs === false ? ':ob(0)' : ''}${p.glowOverlay ? ':go(1)' : ''}${p.glowPhase !== undefined ? `:gp(${p.glowPhase})` : ''}`
+          `${p.id}:${p.group}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}${p.grip ? `:${p.grip.part}@${p.grip.at.join(',')}` : ''}${p.angleOpacity ? `:ao(${fingerprintPartAngleOpacity(p.angleOpacity)})` : ''}${p.zShiftByAngleX ? `:zs(${p.zShiftByAngleX.neg},${p.zShiftByAngleX.pos},${p.zShiftByAngleX.threshold})` : ''}${p.physicsScale !== undefined ? `:ps(${p.physicsScale})` : ''}${p.attach ? `:att(${p.attach})` : ''}${p.overBangs === false ? ':ob(0)' : ''}${p.glowOverlay ? ':go(1)' : ''}${p.glowPhase !== undefined ? `:gp(${p.glowPhase})` : ''}${p.ledGlow === false ? ':lg(0)' : ''}`
       )
       .join('|'),
   ].join('#');

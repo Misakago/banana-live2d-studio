@@ -135,6 +135,8 @@ export interface Live2DPartMeta {
   glowOverlay?: boolean;
   /** Optional phase offset in radians for breathing shimmer on a glowOverlay part (defaults to 0). */
   glowPhase?: number;
+  /** Set false on non-emissive `cat_ear_*` parts to opt out of procedural ParamCatEarGlow LED tinting. */
+  ledGlow?: boolean;
 }
 
 export interface PartGrip {

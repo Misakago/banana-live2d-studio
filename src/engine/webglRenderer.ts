@@ -16,7 +16,7 @@ import {
   CROWN_DEPTH_X, CROWN_DEPTH_Y, CROWN_PERSPECTIVE,
   hairRootBand, hairRootWeight, type HairRootBand,
 } from './hairRoots';
-import { applyGripOffsetInPlace, gripAxisBreaks, sampleGridInto, type GripGridMesh } from './gripBinding';
+import { applyGripOffsetInPlace, gripAxisBreaks, resolveGripOrder, sampleGridInto, type GripGridMesh } from './gripBinding';
 import { HAIR_KEYFORMS, hairKeyformOffset, type HairKind } from './hairKeyforms';
 import {
   deformExpressionLidPoint,
@@ -818,6 +818,7 @@ interface CachedRigEntry {
   mouthCavityParts: LoadedPart[];
   mouthTongueParts: LoadedPart[];
   mouthTongueOutParts: LoadedPart[];
+  gripParts: LoadedPart[];
   hasIndependentPupilsL: boolean;
   hasIndependentPupilsR: boolean;
   anchors: UnifiedRigAnchors;
@@ -1412,6 +1413,7 @@ export class Live2DWebGLRenderer {
   private mouthCavityParts: LoadedPart[] = [];
   private mouthTongueParts: LoadedPart[] = [];
   private mouthTongueOutParts: LoadedPart[] = [];
+  private gripParts: LoadedPart[] = [];
   private anchors: UnifiedRigAnchors | null = null;
   private rigCache: CachedRigEntry[] = [];
   private disposed = false;
@@ -1624,6 +1626,7 @@ export class Live2DWebGLRenderer {
     this.mouthCavityParts = [];
     this.mouthTongueParts = [];
     this.mouthTongueOutParts = [];
+    this.gripParts = [];
     this.fMouthTongueOut = 0;
     this.fHasVisibleDedicatedTongueOut = false;
     this.fHasDrawnMouthCavity = false;
@@ -1790,6 +1793,7 @@ export class Live2DWebGLRenderer {
     this.mouthCavityParts = entry.mouthCavityParts;
     this.mouthTongueParts = entry.mouthTongueParts;
     this.mouthTongueOutParts = entry.mouthTongueOutParts;
+    this.gripParts = entry.gripParts;
     this.anchors = entry.anchors;
     this.hasVisibleAnimatedProp = entry.parts.some(
       (p) =>
@@ -1825,6 +1829,11 @@ export class Live2DWebGLRenderer {
     }
 
     const sorted = [...manifest.parts].sort((a, b) => a.zIndex - b.zIndex);
+    const orderedGripIndices = sorted.some((p) => p.grip !== undefined)
+      ? resolveGripOrder(
+          sorted.map((meta, index) => ({ id: meta.id, grip: meta.grip, index }))
+        ).map((node) => node.index)
+      : [];
     const images = await Promise.all(sorted.map((p) => loadImage(p.src)));
     // A newer selection can still be fetching its manifest. In that window
     // loadVersion alone cannot tell that this image batch was cancelled.
@@ -2147,6 +2156,7 @@ export class Live2DWebGLRenderer {
       (p) => p.role === PartRole.MOUTH_TONGUE || isCavityTonguePartId(p.meta.id)
     );
     const mouthTongueOutParts = newParts.filter((p) => p.role === PartRole.MOUTH_TONGUE_OUT);
+    const gripParts = orderedGripIndices.map((idx) => newParts[idx]);
     const hasIndependentPupilsL = newParts.some(
       (p) => p.role === PartRole.EYE_PUPIL && p.sideSign > 0
     );
@@ -2180,6 +2190,7 @@ export class Live2DWebGLRenderer {
       mouthCavityParts,
       mouthTongueParts,
       mouthTongueOutParts,
+      gripParts,
       hasIndependentPupilsL,
       hasIndependentPupilsR,
       anchors,
@@ -3038,8 +3049,8 @@ export class Live2DWebGLRenderer {
    * of the target part now is (e.g. a hand holding up a skirt follows the skirt sway).
    */
   private applyGripBindings(): void {
-    for (let i = 0; i < this.parts.length; i++) {
-      const part = this.parts[i];
+    for (let i = 0; i < this.gripParts.length; i++) {
+      const part = this.gripParts[i];
       const grip = part.meta.grip;
       if (!grip || !part.meta.visible) continue;
       const target = this.partMap.get(grip.part);
@@ -3195,7 +3206,10 @@ export class Live2DWebGLRenderer {
       ledGlow = Math.max(0, (g - 0.35) * 1.1 + shimmer);
     } else if (role === PartRole.CAT_EAR) {
       const hasPairedGlow = Boolean(this.partMap.get(`${part.meta.id}_glow`)?.isGlowOverlay);
-      ledGlow = hasPairedGlow ? 0 : Math.max(0, (p.ParamCatEarGlow - 0.45) * 0.95);
+      ledGlow =
+        part.meta.ledGlow === false || hasPairedGlow
+          ? 0
+          : Math.max(0, (p.ParamCatEarGlow - 0.45) * 0.95);
     }
     if (role === PartRole.BUTTERFLY) {
       sparkleBoost = 0.25 + (smileL + smileR) * 0.2 + Math.abs(p.ParamCatEarBounce) * 0.35;
@@ -4994,6 +5008,7 @@ export class Live2DWebGLRenderer {
     this.mouthCavityParts = [];
     this.mouthTongueParts = [];
     this.mouthTongueOutParts = [];
+    this.gripParts = [];
     this.fMouthTongueOut = 0;
     this.fHasVisibleDedicatedTongueOut = false;
     this.fHasDrawnMouthCavity = false;

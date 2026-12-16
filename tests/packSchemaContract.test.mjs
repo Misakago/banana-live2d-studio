@@ -143,6 +143,12 @@ test('mutating every optional rig.json root and Live2DPartMeta field changes con
       },
     ],
     [
+      'part.ledGlow',
+      (r) => {
+        r.parts[0].ledGlow = false;
+      },
+    ],
+    [
       'root.bust',
       (r) => {
         r.bust = {
@@ -416,4 +422,193 @@ test('parseRigManifest parses declarative glowOverlay and glowPhase fields, upda
   const badPhase = structuredClone(glowRig);
   badPhase.parts[badPhase.parts.length - 1].glowPhase = 'fast';
   assert.throws(() => parseRigManifest(badPhase, 'synthetic'), /Invalid numeric field "parts\[\d+\]\.glowPhase"/);
+});
+
+test('classifyPartRole matches prop hat/helmet/hand/legacy tokens on token boundaries and supports prop_glasses', () => {
+  // Token-bounded head props stay PROP_HEAD
+  for (const id of [
+    'prop_hat',
+    'prop_hat_1',
+    'prop_hat2',
+    'prop_witch-hat',
+    'prop_iron_basin_hat',
+    'prop_user_hat_a1b2c3d4',
+    'prop_helmet',
+    'prop_helmet_visor',
+    'prop_space-helmet',
+    'prop_space_helmet2',
+  ]) {
+    assert.equal(
+      classifyPartRole({ id, group: 'accessory' }).role,
+      PartRole.PROP_HEAD,
+      `${id} should classify as PROP_HEAD`
+    );
+  }
+
+  // Substring false positives must stay PROP_FLOAT
+  for (const id of [
+    'prop_chat_badge',
+    'prop_chat-badge',
+    'prop_shatter_fx',
+    'prop_what_bubble',
+    'prop_hatter_card',
+    'prop_price_tag',
+    'prop_price-tag',
+    'prop_chandelier',
+    'prop_subbasin',
+  ]) {
+    assert.equal(
+      classifyPartRole({ id, group: 'accessory' }).role,
+      PartRole.PROP_FLOAT,
+      `${id} must not false-match head/hand prop tokens`
+    );
+  }
+
+  // Token-bounded hand & legacy compatibility tokens stay PROP_HAND
+  for (const id of [
+    'prop_hand',
+    'prop_hand_item',
+    'prop_hand_nunchaku',
+    'prop_left_hand',
+    'prop_left-hand',
+    'prop_hand2',
+    'prop_white_rice_bowl',
+    'prop_begging_basin',
+    'prop_rice_bowl',
+  ]) {
+    assert.equal(
+      classifyPartRole({ id, group: 'accessory' }).role,
+      PartRole.PROP_HAND,
+      `${id} should classify as PROP_HAND`
+    );
+  }
+
+  // prop_glasses reaches PartRole.GLASSES instead of falling through to PROP_FLOAT
+  for (const id of ['prop_glasses', 'prop_glasses_frame', 'prop_glasses-frame', 'prop_glasses2']) {
+    assert.equal(
+      classifyPartRole({ id, group: 'accessory' }).role,
+      PartRole.GLASSES,
+      `${id} should classify as GLASSES`
+    );
+    assert.equal(isHead9AxisEligiblePart({ id, group: 'accessory' }), true);
+  }
+});
+
+test('parseRigManifest supports declarative ledGlow: false opt-out on cat_ear parts and updates capabilities and contentHash', () => {
+  const mkCatEarRig = (leftExtra = {}, rightExtra = {}, extraParts = []) => {
+    const rig = createSyntheticRig();
+    rig.parts.push(
+      {
+        id: 'cat_ear_L',
+        name: 'Left Cat Ear',
+        nameZh: '左猫耳',
+        group: 'accessory',
+        src: './parts/cat_ear_L.png',
+        zIndex: 55,
+        pivot: [590, 260],
+        bounds: { x: 540, y: 180, w: 120, h: 120 },
+        meshCols: 4,
+        meshRows: 4,
+        visible: true,
+        opacity: 1,
+        ...leftExtra,
+      },
+      {
+        id: 'cat_ear_R',
+        name: 'Right Cat Ear',
+        nameZh: '右猫耳',
+        group: 'accessory',
+        src: './parts/cat_ear_R.png',
+        zIndex: 56,
+        pivot: [434, 260],
+        bounds: { x: 364, y: 180, w: 120, h: 120 },
+        meshCols: 4,
+        meshRows: 4,
+        visible: true,
+        opacity: 1,
+        ...rightExtra,
+      },
+      ...extraParts
+    );
+    return rig;
+  };
+
+  // Default omitted ledGlow keeps backward-compatible procedural LED glow enabled
+  const defaultParsed = parseRigManifest(mkCatEarRig(), 'synthetic');
+  assert.equal(defaultParsed.capabilities.catEars, true);
+  assert.equal(defaultParsed.capabilities.ledGlow, true);
+  assert.equal(defaultParsed.parts.find((p) => p.id === 'cat_ear_L')?.ledGlow, undefined);
+
+  // Explicit ledGlow: true matches omitted default (does not alter contentHash)
+  const explicitTrue = parseRigManifest(mkCatEarRig({ ledGlow: true }, { ledGlow: true }), 'synthetic');
+  assert.equal(explicitTrue.contentHash, defaultParsed.contentHash);
+  assert.equal(explicitTrue.capabilities.ledGlow, true);
+
+  // Opting out on all cat_ear parts disables capabilities.ledGlow while keeping catEars bounce active
+  const optedOut = parseRigManifest(mkCatEarRig({ ledGlow: false }, { ledGlow: false }), 'synthetic');
+  assert.equal(optedOut.parts.find((p) => p.id === 'cat_ear_L')?.ledGlow, false);
+  assert.equal(optedOut.parts.find((p) => p.id === 'cat_ear_R')?.ledGlow, false);
+  assert.equal(optedOut.capabilities.catEars, true);
+  assert.equal(optedOut.capabilities.ledGlow, false);
+  assert.notEqual(optedOut.contentHash, defaultParsed.contentHash);
+
+  // Mixed: one emissive cat_ear or any glowOverlay still enables capabilities.ledGlow
+  const partialOptOut = parseRigManifest(mkCatEarRig({ ledGlow: false }, {}), 'synthetic');
+  assert.equal(partialOptOut.capabilities.ledGlow, true);
+
+  const withOverlay = parseRigManifest(
+    mkCatEarRig({ ledGlow: false }, { ledGlow: false }, [
+      {
+        id: 'headphones_glow',
+        name: 'Headphones Glow',
+        nameZh: '耳机发光',
+        group: 'accessory',
+        src: './parts/headphones_glow.png',
+        zIndex: 60,
+        pivot: [512, 320],
+        bounds: { x: 420, y: 260, w: 184, h: 120 },
+        meshCols: 4,
+        meshRows: 4,
+        visible: true,
+        opacity: 1,
+        glowOverlay: true,
+      },
+    ]),
+    'synthetic'
+  );
+  assert.equal(withOverlay.capabilities.ledGlow, true);
+
+  // Non-CAT_EAR parts whose id starts with cat_ear (e.g. hairpin or attach-overridden) must not re-enable ledGlow
+  const withNonCatEarPrefix = parseRigManifest(
+    mkCatEarRig({ ledGlow: false }, { ledGlow: false }, [
+      {
+        id: 'cat_ear_hairpin',
+        name: 'Cat Ear Hairpin',
+        nameZh: '猫耳发卡',
+        group: 'accessory',
+        src: './parts/cat_ear_hairpin.png',
+        zIndex: 58,
+        pivot: [512, 260],
+        bounds: { x: 460, y: 220, w: 100, h: 80 },
+        meshCols: 4,
+        meshRows: 4,
+        visible: true,
+        opacity: 1,
+      },
+    ]),
+    'synthetic'
+  );
+  assert.equal(withNonCatEarPrefix.capabilities.ledGlow, false);
+
+  const withAttachedCatEar = parseRigManifest(
+    mkCatEarRig({ attach: 'head' }, { ledGlow: false }),
+    'synthetic'
+  );
+  assert.equal(withAttachedCatEar.capabilities.ledGlow, false);
+
+  // Invalid non-boolean ledGlow throws
+  assert.throws(
+    () => parseRigManifest(mkCatEarRig({ ledGlow: 'no' }), 'synthetic'),
+    /Invalid ledGlow/
+  );
 });
