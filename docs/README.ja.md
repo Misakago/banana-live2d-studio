@@ -1,3 +1,8 @@
+> [!WARNING]
+> **セキュリティ警告：公式を装う Windows インストーラーにご注意ください。** 第三者が配布している `LangCore-Live2D-Studio-x64.7z` と、その中の `LangCore-Live2D-Studio-x64.exe` は、本プロジェクトが公開したものではなく、マルウェアを含む疑いがあります。ダウンロードや実行はしないでください。
+>
+> 入手先は [公式リポジトリ](https://github.com/Misakago/langcore-live2d-studio)、[公式リリース](https://github.com/Misakago/langcore-live2d-studio/releases)、またはこの README に記載のサイトに限ってください。すでに実行した場合は、その端末をネットワークから切断し、信頼できるセキュリティソフトでフルスキャンしてください。
+
 <div align="center">
 
 <p>
