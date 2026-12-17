@@ -14,8 +14,12 @@
 
 # LangCore Live2D Studio
 
-🏆 **[2026 年 12 月 10–11 日，Trendshift JavaScript 日榜连续两天第一](https://trendshift.io/repositories/404940)**<br>
-12 月 10 日 · [Trendshift 全语言日榜第 6 名](https://trendshift.io/repositories/404940)
+<p align="center">
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · JavaScript 日榜第 1 名" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · 全语言日榜第 6 名" width="250" height="55" /></a>
+  <br>
+  <sub>2026 年 12 月 10–11 日 JavaScript 日榜连续两天第一 · 12 月 10 日全语言日榜第 6 名</sub>
+</p>
 
 一张设定图，47 个图层。打开摄像头，试试转头、眨眼和微笑，让语核酱跟着你动。
 

@@ -14,8 +14,12 @@
 
 # LangCore Live2D Studio
 
-🏆 **[2026年12月10日・11日、Trendshift の JavaScript 日間ランキングで2日連続1位](https://trendshift.io/repositories/404940)**<br>
-12月10日 · [Trendshift 全言語総合で日間6位](https://trendshift.io/repositories/404940)
+<p align="center">
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · JavaScript 日間1位" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · 全言語総合 日間6位" width="250" height="55" /></a>
+  <br>
+  <sub>2026年12月10日・11日 JavaScript で2日連続1位 · 12月10日 全言語総合6位</sub>
+</p>
 
 1 枚の設定画から 47 レイヤーへ。カメラをオンにすると、語核ちゃんが顔の向きやまばたき、笑顔に合わせて動きます。
 

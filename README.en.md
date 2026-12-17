@@ -14,8 +14,12 @@
 
 # LangCore Live2D Studio
 
-🏆 **[#1 on Trendshift’s daily JavaScript chart for two days in a row · Dec 10–11, 2026](https://trendshift.io/repositories/404940)**<br>
-Dec 10 · [#6 on Trendshift across all languages](https://trendshift.io/repositories/404940)
+<p align="center">
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · #1 on the daily JavaScript chart" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · #6 overall on the daily chart" width="250" height="55" /></a>
+  <br>
+  <sub>Dec 10–11, 2026 · #1 in JavaScript two days in a row · #6 overall on Dec 10</sub>
+</p>
 
 One character sheet, 47 layers. Turn on your camera and watch LangCore follow your head turns, blinks and smiles.
 

@@ -14,8 +14,12 @@
 
 # LangCore Live2D Studio
 
-🏆 **[2026년 12월 10~11일 Trendshift JavaScript 일간 순위 이틀 연속 1위](https://trendshift.io/repositories/404940)**<br>
-12월 10일 · [Trendshift 전체 언어 일간 6위](https://trendshift.io/repositories/404940)
+<p align="center">
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · JavaScript 일간 1위" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · 전체 언어 일간 6위" width="250" height="55" /></a>
+  <br>
+  <sub>2026년 12월 10~11일 JavaScript 이틀 연속 1위 · 12월 10일 전체 언어 6위</sub>
+</p>
 
 설정화 한 장을 47개 레이어로 나눴습니다. 카메라를 켜고 고개를 돌리거나 눈을 깜빡이면 어핵짱이 따라 움직여요.
 
