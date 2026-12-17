@@ -1,3 +1,8 @@
+> [!WARNING]
+> **보안 경고: 공식 배포를 사칭하는 Windows 설치 파일에 주의하세요.** 제3자가 배포한 `LangCore-Live2D-Studio-x64.7z`와 그 안의 `LangCore-Live2D-Studio-x64.exe`는 이 프로젝트에서 배포한 파일이 아니며, 악성코드가 포함된 것으로 의심됩니다. 다운로드하거나 실행하지 마세요.
+>
+> [공식 저장소](https://github.com/Misakago/langcore-live2d-studio), [공식 릴리스](https://github.com/Misakago/langcore-live2d-studio/releases), 또는 이 README에 안내된 사이트만 이용하세요. 이미 의심스러운 실행 파일을 실행했다면 해당 기기의 네트워크 연결을 끊고 신뢰할 수 있는 보안 도구로 전체 검사를 진행하세요.
+
 <div align="center">
 
 <p>
