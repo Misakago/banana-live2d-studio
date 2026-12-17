@@ -17,8 +17,11 @@
 <p align="center">
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · #1 on the daily JavaScript chart" width="250" height="55" /></a>
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · #6 overall on the daily chart" width="250" height="55" /></a>
+  <a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio"><img src="https://img.shields.io/badge/GitHub_Trending-TypeScript_%2312-1f6feb?style=for-the-badge&logo=github" alt="GitHub Trending · TypeScript #12" /></a>
   <br>
   <sub>Dec 10–11, 2026 · #1 in JavaScript two days in a row · #6 overall on Dec 10</sub>
+  <br>
+  <sub><a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio">GitHub Trending · #12 in TypeScript · Dec 10, 2026</a></sub>
 </p>
 
 One character sheet, 47 layers. Turn on your camera and watch LangCore follow your head turns, blinks and smiles.

@@ -17,8 +17,11 @@
 <p align="center">
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · JavaScript 日榜第 1 名" width="250" height="55" /></a>
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · 全语言日榜第 6 名" width="250" height="55" /></a>
+  <a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio"><img src="https://img.shields.io/badge/GitHub_Trending-TypeScript_%2312-1f6feb?style=for-the-badge&logo=github" alt="GitHub Trending · TypeScript #12" /></a>
   <br>
   <sub>2026 年 12 月 10–11 日 JavaScript 日榜连续两天第一 · 12 月 10 日全语言日榜第 6 名</sub>
+  <br>
+  <sub><a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio">GitHub Trending · TypeScript 日榜第 12 名 · 2026 年 12 月 10 日</a></sub>
 </p>
 
 一张设定图，47 个图层。打开摄像头，试试转头、眨眼和微笑，让语核酱跟着你动。
