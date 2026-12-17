@@ -1,3 +1,8 @@
+> [!WARNING]
+> **安全警示：警惕冒充官方的 Windows 安装包。** 第三方发布的 `LangCore-Live2D-Studio-x64.7z` 及其中的 `LangCore-Live2D-Studio-x64.exe` 不是本项目发布的，疑似含有恶意软件。请勿下载或运行。
+>
+> 请从 [官方 GitHub 仓库](https://github.com/Misakago/langcore-live2d-studio)、[官方 Releases](https://github.com/Misakago/langcore-live2d-studio/releases) 或本文列出的站点获取项目。若已运行可疑程序，请将该设备断网，并使用可信的安全工具进行完整扫描。
+
 <div align="center">
 
 <p>
