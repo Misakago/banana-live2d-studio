@@ -14,6 +14,9 @@
 
 # LangCore Live2D Studio
 
+🏆 **[2026년 12월 10~11일 Trendshift JavaScript 일간 순위 이틀 연속 1위](https://trendshift.io/repositories/404940)**<br>
+12월 10일 · [Trendshift 전체 언어 일간 6위](https://trendshift.io/repositories/404940)
+
 설정화 한 장을 47개 레이어로 나눴습니다. 카메라를 켜고 고개를 돌리거나 눈을 깜빡이면 어핵짱이 따라 움직여요.
 
 **[어핵짱 스튜디오 열기](https://langcore-live2d-studio.togetherconsider.workers.dev/)**　·　**[중국 본토 사이트](https://live2d.misakamikoto.tech/)**　·　[빠른 시작](#start-here)　·　[캐릭터 갤러리](#characters)　·　[커뮤니티 작품](#showcase)

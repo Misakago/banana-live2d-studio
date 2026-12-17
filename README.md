@@ -14,6 +14,9 @@
 
 # LangCore Live2D Studio
 
+🏆 **[2026 年 12 月 10–11 日，Trendshift JavaScript 日榜连续两天第一](https://trendshift.io/repositories/404940)**<br>
+12 月 10 日 · [Trendshift 全语言日榜第 6 名](https://trendshift.io/repositories/404940)
+
 一张设定图，47 个图层。打开摄像头，试试转头、眨眼和微笑，让语核酱跟着你动。
 
 **[打开语核酱公益站](https://langcore-live2d-studio.togetherconsider.workers.dev/)**　·　**[国内站](https://live2d.misakamikoto.tech/)**　·　[快速开始](#start-here)　·　[角色胶囊](#characters)　·　[创意工坊](#showcase)

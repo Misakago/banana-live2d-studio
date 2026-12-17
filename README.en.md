@@ -14,6 +14,9 @@
 
 # LangCore Live2D Studio
 
+🏆 **[#1 on Trendshift’s daily JavaScript chart for two days in a row · Dec 10–11, 2026](https://trendshift.io/repositories/404940)**<br>
+Dec 10 · [#6 on Trendshift across all languages](https://trendshift.io/repositories/404940)
+
 One character sheet, 47 layers. Turn on your camera and watch LangCore follow your head turns, blinks and smiles.
 
 **[Open LangCore Studio](https://langcore-live2d-studio.togetherconsider.workers.dev/)**　·　**[Mainland China site](https://live2d.misakamikoto.tech/)**　·　[Quick Start](#start-here)　·　[Character gallery](#characters)　·　[Community Workshop](#showcase)
