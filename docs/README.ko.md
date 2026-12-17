@@ -17,11 +17,8 @@
 <p align="center">
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · JavaScript 일간 1위" width="250" height="55" /></a>
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · 전체 언어 일간 6위" width="250" height="55" /></a>
-  <a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio"><img src="https://img.shields.io/badge/GitHub_Trending-TypeScript_%2312-1f6feb?style=for-the-badge&logo=github" alt="GitHub Trending · TypeScript #12" /></a>
   <br>
   <sub>2026년 12월 10~11일 JavaScript 이틀 연속 1위 · 12월 10일 전체 언어 6위</sub>
-  <br>
-  <sub><a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio">GitHub Trending · TypeScript 일간 12위 · 2026년 12월 10일</a></sub>
 </p>
 
 설정화 한 장을 47개 레이어로 나눴습니다. 카메라를 켜고 고개를 돌리거나 눈을 깜빡이면 어핵짱이 따라 움직여요.

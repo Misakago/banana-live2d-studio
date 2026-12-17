@@ -17,11 +17,8 @@
 <p align="center">
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily?language=JavaScript" alt="Trendshift · JavaScript 日間1位" width="250" height="55" /></a>
   <a href="https://trendshift.io/repositories/404940"><img src="https://trendshift.io/api/badge/trendshift/repositories/404940/daily" alt="Trendshift · 全言語総合 日間6位" width="250" height="55" /></a>
-  <a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio"><img src="https://img.shields.io/badge/GitHub_Trending-TypeScript_%2312-1f6feb?style=for-the-badge&logo=github" alt="GitHub Trending · TypeScript #12" /></a>
   <br>
   <sub>2026年12月10日・11日 JavaScript で2日連続1位 · 12月10日 全言語総合6位</sub>
-  <br>
-  <sub><a href="https://gittrend.io/repo/Misakago/langcore-live2d-studio">GitHub Trending · TypeScript 日間12位 · 2026年12月10日</a></sub>
 </p>
 
 1 枚の設定画から 47 レイヤーへ。カメラをオンにすると、語核ちゃんが顔の向きやまばたき、笑顔に合わせて動きます。
