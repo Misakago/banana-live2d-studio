@@ -248,6 +248,10 @@ export class WebcamFaceTracker {
   private running = false;
   private sessionSeq = 0;
   private lastVideoTime = -1;
+  private videoFrameSeq = 0;
+  private lastVideoFrameSeq = -1;
+  private videoFrameVideo: HTMLVideoElement | null = null;
+  private videoFrameCallbackId: number | null = null;
   private lastDetectTimestampMs = -1;
   private lastStepMs = performance.now();
   private frameCounter = 0;
@@ -369,13 +373,23 @@ export class WebcamFaceTracker {
 
   public async attachVideo(videoEl: HTMLVideoElement): Promise<void> {
     if (this.video !== videoEl) {
-      if (this.video) this.video.srcObject = null;
+      if (this.video) {
+        this.clearVideoFrameWatcher();
+        this.video.srcObject = null;
+      }
       this.video = videoEl;
+      this.resetVideoFrameDedupe();
     }
 
     const stream = this.stream;
-    if (!stream || videoEl.srcObject === stream) return;
-    this.lastVideoTime = -1;
+    if (!stream || videoEl.srcObject === stream) {
+      if (stream && videoEl.srcObject === stream && this.videoFrameVideo !== videoEl) {
+        this.startVideoFrameWatcher(videoEl);
+      }
+      return;
+    }
+    this.clearVideoFrameWatcher();
+    this.resetVideoFrameDedupe();
     videoEl.srcObject = stream;
     try {
       await videoEl.play();
@@ -383,12 +397,16 @@ export class WebcamFaceTracker {
       // Detaching a video during a stop or layout switch can interrupt play().
       if (this.video === videoEl && this.stream === stream) throw err;
     }
+    if (this.video === videoEl && this.stream === stream) {
+      this.startVideoFrameWatcher(videoEl);
+    }
   }
 
   public stop(): void {
     this.sessionSeq++;
     this.running = false;
-    this.lastVideoTime = -1;
+    this.clearVideoFrameWatcher();
+    this.resetVideoFrameDedupe();
     this.latestLandmarks = [];
     this.lastTelemetry = null;
     this.filters.clear();
@@ -406,6 +424,47 @@ export class WebcamFaceTracker {
     if (this.video) {
       this.video.srcObject = null;
       this.video = null;
+    }
+  }
+
+  private clearVideoFrameWatcher(): void {
+    const video = this.videoFrameVideo;
+    if (video && this.videoFrameCallbackId !== null && typeof video.cancelVideoFrameCallback === 'function') {
+      try {
+        video.cancelVideoFrameCallback(this.videoFrameCallbackId);
+      } catch {
+        // Ignore cancellation failures on already-detached video elements.
+      }
+    }
+    this.videoFrameVideo = null;
+    this.videoFrameCallbackId = null;
+  }
+
+  private resetVideoFrameDedupe(): void {
+    this.lastVideoTime = -1;
+    this.videoFrameSeq = 0;
+    this.lastVideoFrameSeq = -1;
+  }
+
+  private startVideoFrameWatcher(video: HTMLVideoElement): void {
+    this.clearVideoFrameWatcher();
+    if (typeof video.requestVideoFrameCallback !== 'function') return;
+    const onFrame = () => {
+      if (this.videoFrameVideo !== video) return;
+      this.videoFrameSeq += 1;
+      try {
+        this.videoFrameCallbackId = video.requestVideoFrameCallback(onFrame);
+      } catch {
+        this.videoFrameVideo = null;
+        this.videoFrameCallbackId = null;
+      }
+    };
+    this.videoFrameVideo = video;
+    try {
+      this.videoFrameCallbackId = video.requestVideoFrameCallback(onFrame);
+    } catch {
+      this.videoFrameVideo = null;
+      this.videoFrameCallbackId = null;
     }
   }
 
@@ -431,6 +490,7 @@ export class WebcamFaceTracker {
   ): { params: Partial<ParamValues> | null; telemetry: TrackingTelemetry } {
     if (!this.running || !this.video || !this.landmarker || !isVideoFrameReady(this.video)) {
       this.lastVideoTime = -1;
+      this.lastVideoFrameSeq = -1;
       this.latestLandmarks = [];
       this.lastTelemetry = null;
       this.smoothed = {};
@@ -441,7 +501,11 @@ export class WebcamFaceTracker {
     }
 
     const now = performance.now();
-    if (this.video.currentTime === this.lastVideoTime) {
+    const usesVideoFrameWatcher = this.videoFrameVideo === this.video;
+    const hasNewVideoFrame = usesVideoFrameWatcher
+      ? this.videoFrameSeq !== this.lastVideoFrameSeq
+      : this.video.currentTime !== this.lastVideoTime;
+    if (!hasNewVideoFrame) {
       if (this.latestLandmarks.length === 0 || !this.lastTelemetry) {
         return {
           params: null,
@@ -461,6 +525,7 @@ export class WebcamFaceTracker {
     const dt = Math.min(Math.max((now - this.lastStepMs) / 1000, 0.004), 0.1);
     this.lastStepMs = now;
     this.lastVideoTime = this.video.currentTime;
+    this.lastVideoFrameSeq = this.videoFrameSeq;
 
     const detectTimestampMs = computeMonotonicVideoTimestampMs(now, this.lastDetectTimestampMs);
     this.lastDetectTimestampMs = detectTimestampMs;

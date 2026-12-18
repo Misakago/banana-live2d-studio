@@ -31,6 +31,7 @@ import {
   type VowelPreset,
 } from '../types/live2d';
 import { StudioSlider } from './StudioSlider';
+import { WebcamFpsCapControl } from './WebcamFpsCapControl';
 import { useI18n } from '../i18n/translations';
 import type {
   CharacterExpressionSpec,
@@ -669,27 +670,33 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
         )}
 
         {trackingSource === 'webcam' && (
-          <button
-            type="button"
-            data-camera-panel=""
-            onClick={onToggleCamera}
-            aria-busy={cameraStarting}
-            className="md3-interactive w-full h-8.5 rounded-full text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-            style={{
-              background: cameraActive
-                ? 'var(--md-sys-color-error-container)'
-                : 'var(--md-sys-color-primary)',
-              color: cameraActive
-                ? 'var(--md-sys-color-on-error-container)'
-                : 'var(--md-sys-color-on-primary)',
-              opacity: cameraStarting ? 0.7 : 1,
-            }}
-          >
-            {cameraActive ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
-            <span>
-              {cameraStarting ? t.cancelTracking : cameraActive ? t.stopTracking : t.startTracking}
-            </span>
-          </button>
+          <>
+            <button
+              type="button"
+              data-camera-panel=""
+              onClick={onToggleCamera}
+              aria-busy={cameraStarting}
+              className="md3-interactive w-full h-8.5 rounded-full text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              style={{
+                background: cameraActive
+                  ? 'var(--md-sys-color-error-container)'
+                  : 'var(--md-sys-color-primary)',
+                color: cameraActive
+                  ? 'var(--md-sys-color-on-error-container)'
+                  : 'var(--md-sys-color-on-primary)',
+                opacity: cameraStarting ? 0.7 : 1,
+              }}
+            >
+              {cameraActive ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+              <span>
+                {cameraStarting ? t.cancelTracking : cameraActive ? t.stopTracking : t.startTracking}
+              </span>
+            </button>
+            <WebcamFpsCapControl
+              value={trackingConfig.webcamFpsLimit}
+              onChange={(webcamFpsLimit) => onChangeTrackingConfig({ webcamFpsLimit })}
+            />
+          </>
         )}
 
         {/* 4-Button Utility Row: Privacy / Calibrate / Mirror / Audio */}

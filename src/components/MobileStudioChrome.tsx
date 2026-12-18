@@ -56,6 +56,7 @@ import { CharacterSwitcher } from './CharacterSwitcher';
 import { useStudioExtras } from './studioI18nExtras';
 import { filterParamDefinitionsForCapabilities } from './studioPanelModel';
 import { StudioSlider } from './StudioSlider';
+import { WebcamFpsCapControl } from './WebcamFpsCapControl';
 import { HeadDirectionPad } from './HeadDirectionPad';
 import type { HeadAngles } from './headDirections';
 import { SpeechPanel, useSpeechDict } from './SpeechPanel';
@@ -799,6 +800,12 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                     </span>
                   </button>
                 </div>
+
+                <WebcamFpsCapControl
+                  size="regular"
+                  value={trackingConfig.webcamFpsLimit}
+                  onChange={(webcamFpsLimit) => onChangeTrackingConfig({ webcamFpsLimit })}
+                />
 
                 <div className="grid grid-cols-4 gap-1.5">
                   <button

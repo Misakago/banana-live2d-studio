@@ -81,6 +81,7 @@ import {
   stepCursorGaze,
 } from './engine/cursorGaze';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
+import { createWebcamFramePacer, shouldPaceWebcamFrame } from './engine/webcamFramePacing';
 import { DeviceGyroTracker } from './engine/gyroTracker';
 import { IPhoneVtsTracker } from './engine/iphoneTracker';
 import {
@@ -2144,8 +2145,23 @@ export function App() {
     const mirrorForce: PhysicsExternalForce = { gravityX: 0, gravityY: 0, impulseX: 0, impulseY: 0 };
     let mirrorConfigSource: PhysicsConfig | null = null;
     let mirrorConfig: PhysicsConfig | null = null;
+    const webcamFramePacer = createWebcamFramePacer();
 
     const stepFrame = (now: number, isBackgroundTick = false) => {
+      const webcamFpsLimit = trackingConfigRef.current.webcamFpsLimit;
+      const webcamPacingActive =
+        webcamFpsLimit > 0 &&
+        trackingModeRef.current === 'webcam' &&
+        trackerRef.current.isRunning() &&
+        resolveEffectiveTrackingSource({
+          trackingSource: trackingSourceRef.current,
+          isMobile: isMobileRef.current,
+          isObsMode,
+        }) === 'webcam';
+      if (!shouldPaceWebcamFrame(webcamFramePacer, now, webcamPacingActive ? webcamFpsLimit : 0)) {
+        return;
+      }
+
       const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
       lastTime = Math.max(lastTime, now);
 

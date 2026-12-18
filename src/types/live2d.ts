@@ -188,6 +188,8 @@ export interface PhysicsExternalForce {
 
 export type TrackingMode = 'manual' | 'cursor' | 'gyro' | 'demo' | 'webcam';
 export type TrackingSource = 'webcam' | 'iphone';
+/** Optional workbench update/draw cap while local webcam tracking is active (0 = unlimited). */
+export type WebcamFpsLimit = 0 | 30 | 60;
 
 export interface IPhoneBridgeStatus {
   connected: boolean;
@@ -220,6 +222,7 @@ export interface FaceTrackingConfig {
   mouthSensitivity: number;
   showLandmarks: boolean;
   audioLipSync: boolean;
+  webcamFpsLimit: WebcamFpsLimit;
 }
 
 export const DEFAULT_FACE_TRACKING_CONFIG: Readonly<FaceTrackingConfig> = Object.freeze({
@@ -232,6 +235,7 @@ export const DEFAULT_FACE_TRACKING_CONFIG: Readonly<FaceTrackingConfig> = Object
   mouthSensitivity: 1.15,
   showLandmarks: true,
   audioLipSync: false,
+  webcamFpsLimit: 0,
 });
 
 const VALID_TRACKING_MODES: ReadonlySet<string> = new Set<TrackingMode>([
@@ -273,6 +277,9 @@ export function mergeTrackingConfig(
   }
   if (typeof patch.showLandmarks === 'boolean') next.showLandmarks = patch.showLandmarks;
   if (typeof patch.audioLipSync === 'boolean') next.audioLipSync = patch.audioLipSync;
+  if (patch.webcamFpsLimit === 0 || patch.webcamFpsLimit === 30 || patch.webcamFpsLimit === 60) {
+    next.webcamFpsLimit = patch.webcamFpsLimit;
+  }
   return next;
 }
 
