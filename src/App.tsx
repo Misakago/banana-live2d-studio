@@ -245,6 +245,7 @@ import {
   encodeParamValues,
   paramsArrayChanged,
   resolveObsDriverTier,
+  resolveMirrorExternalForce,
   resolveObsLocalPhysics,
   resolveObsViewLock,
   shouldResetMirrorPhysics,
@@ -2134,7 +2135,10 @@ export function App() {
     let lastDetectedState = false;
     let hadLiveTelemetry = false;
     let mirrorStepAt = -Infinity;
+    let mirrorPrevGapMs = 0;
     let mirrorResetSeq = 0;
+    let mirrorSteppedFrame: ObsLiveFrame | null = null;
+    const mirrorHeldForce: PhysicsExternalForce = { gravityX: 0, gravityY: 0, impulseX: 0, impulseY: 0 };
     let mirrorConfigSource: PhysicsConfig | null = null;
     let mirrorConfig: PhysicsConfig | null = null;
 
@@ -2177,10 +2181,12 @@ export function App() {
             // Studio's pose already holds blink, breath and its own physics. Recompute only the
             // physics outputs here, so they advance every OBS frame instead of every Studio frame.
             const resetSeq = remoteFrame.physicsResetSeq;
+            const frameGapMs = now - mirrorStepAt;
             if (
               shouldResetMirrorPhysics({
                 wasMirroring: obsWasMirroringRef.current,
-                frameGapMs: now - mirrorStepAt,
+                frameGapMs,
+                prevFrameGapMs: mirrorPrevGapMs,
                 resetSeq,
                 appliedResetSeq: mirrorResetSeq,
               })
@@ -2188,7 +2194,10 @@ export function App() {
               physicsRef.current.reset();
             }
             if (Number.isFinite(resetSeq)) mirrorResetSeq = Math.max(mirrorResetSeq, resetSeq as number);
+            mirrorPrevGapMs = frameGapMs;
             mirrorStepAt = now;
+            const freshFrame = remoteFrame !== mirrorSteppedFrame;
+            mirrorSteppedFrame = remoteFrame;
             if (mirrorConfigSource !== physicsConfigRef.current || !mirrorConfig) {
               mirrorConfigSource = physicsConfigRef.current;
               mirrorConfig = toMirrorPhysicsConfig(mirrorConfigSource);
@@ -2198,7 +2207,7 @@ export function App() {
               mirroredFinal,
               mirrorConfig,
               false,
-              remoteFrame.externalForce
+              resolveMirrorExternalForce(remoteFrame.externalForce, freshFrame, mirrorHeldForce)
             );
           }
           obsWasMirroringRef.current = true;
@@ -2472,12 +2481,13 @@ export function App() {
         }
       }
 
+      const mainForce = castActive && !cast.main.linked ? undefined : externalForce;
       const finalParams = physicsRef.current.update(
         dt,
         mainInput,
         physicsConfigRef.current,
         mainAutoBlink,
-        castActive && !cast.main.linked ? undefined : externalForce
+        mainForce
       );
       liveParamsRef.current = finalParams;
 
@@ -2504,7 +2514,7 @@ export function App() {
             ...(obsPhysicsResetSeqRef.current > 0
               ? { physicsResetSeq: obsPhysicsResetSeqRef.current }
               : {}),
-            ...(externalForce ? { externalForce } : {}),
+            ...(mainForce ? { externalForce: mainForce } : {}),
             ts: Date.now(),
           });
         }

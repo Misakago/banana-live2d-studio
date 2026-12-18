@@ -7,6 +7,7 @@ import {
   OBS_LOCAL_PHYSICS_GAP_MS,
   decodeParamValues,
   encodeParamValues,
+  resolveMirrorExternalForce,
   resolveObsLocalPhysics,
   shouldResetMirrorPhysics,
   toMirrorPhysicsConfig,
@@ -110,7 +111,7 @@ test('local OBS physics swings about as far as Studio physics does', () => {
 });
 
 test('mirror physics resets on a new Studio reset, on (re)start and after a pause', () => {
-  const steady = { wasMirroring: true, frameGapMs: 16.7, resetSeq: 100, appliedResetSeq: 100 };
+  const steady = { wasMirroring: true, frameGapMs: 16.7, prevFrameGapMs: 16.7, resetSeq: 100, appliedResetSeq: 100 };
   assert.equal(shouldResetMirrorPhysics(steady), false);
   assert.equal(shouldResetMirrorPhysics({ ...steady, resetSeq: undefined }), false);
   assert.equal(shouldResetMirrorPhysics({ ...steady, resetSeq: 99 }), false);
@@ -120,6 +121,45 @@ test('mirror physics resets on a new Studio reset, on (re)start and after a paus
   assert.equal(shouldResetMirrorPhysics({ ...steady, frameGapMs: OBS_LOCAL_PHYSICS_GAP_MS + 1 }), true);
   assert.equal(shouldResetMirrorPhysics({ ...steady, frameGapMs: Infinity }), true);
   assert.equal(shouldResetMirrorPhysics({ ...steady, frameGapMs: NaN }), true);
+});
+
+test('a source that always renders slowly is not treated as paused on every frame', () => {
+  const base = { wasMirroring: true, resetSeq: undefined, appliedResetSeq: 0 };
+  // Steady 3 fps: only the first frame, which has no earlier gap to compare with, resets.
+  assert.equal(shouldResetMirrorPhysics({ ...base, frameGapMs: Infinity, prevFrameGapMs: 0 }), true);
+  assert.equal(shouldResetMirrorPhysics({ ...base, frameGapMs: 333, prevFrameGapMs: Infinity }), false);
+  assert.equal(shouldResetMirrorPhysics({ ...base, frameGapMs: 333, prevFrameGapMs: 333 }), false);
+  assert.equal(shouldResetMirrorPhysics({ ...base, frameGapMs: 400, prevFrameGapMs: 333 }), false);
+  // A real pause on that slow source, and the frame after it.
+  assert.equal(shouldResetMirrorPhysics({ ...base, frameGapMs: 5000, prevFrameGapMs: 333 }), true);
+  assert.equal(shouldResetMirrorPhysics({ ...base, frameGapMs: 333, prevFrameGapMs: 5000 }), false);
+});
+
+test('a held frame keeps gravity but gives its shake impulse only once', () => {
+  const force = { gravityX: 0.4, gravityY: -0.2, impulseX: 1.2, impulseY: -0.7 };
+  const scratch = { gravityX: 0, gravityY: 0, impulseX: 0, impulseY: 0 };
+  assert.equal(resolveMirrorExternalForce(undefined, true, scratch), undefined);
+  assert.equal(resolveMirrorExternalForce(undefined, false, scratch), undefined);
+  assert.equal(resolveMirrorExternalForce(force, true, scratch), force);
+  assert.deepEqual(resolveMirrorExternalForce(force, false, scratch), {
+    gravityX: 0.4, gravityY: -0.2, impulseX: 0, impulseY: 0,
+  });
+  assert.deepEqual(force, { gravityX: 0.4, gravityY: -0.2, impulseX: 1.2, impulseY: -0.7 });
+
+  // One shaken frame held for a second must not keep pushing the hair.
+  const config = toMirrorPhysicsConfig(STUDIO_CONFIG);
+  const peak = (holdImpulse) => {
+    const engine = new Live2DPhysicsEngine();
+    const pose = createDefaultParams();
+    const shake = { gravityX: 0, gravityY: 0, impulseX: 1.2, impulseY: 0 };
+    let max = 0;
+    for (let i = 0; i < 60; i++) {
+      const applied = holdImpulse ? shake : resolveMirrorExternalForce(shake, i === 0, scratch);
+      max = Math.max(max, Math.abs(engine.update(1 / 60, pose, config, false, applied).ParamHairSide1));
+    }
+    return max;
+  };
+  assert.ok(peak(false) < peak(true) * 0.5, `once ${peak(false)} vs held ${peak(true)}`);
 });
 
 test('a reset drops the swing so a pose jump does not fling the hair', () => {

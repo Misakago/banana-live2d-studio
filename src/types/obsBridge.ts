@@ -19,7 +19,10 @@ export const OBS_FRAME_HEARTBEAT_MS = 300;
 /** OBS falls back to direct iPhone / idle if no Studio frame arrives within this window. */
 export const OBS_MIRROR_STALE_MS = 1200;
 
-/** An OBS source that steps its own physics starts from rest after a pause this long between mirrored frames. */
+/**
+ * An OBS source that steps its own physics starts from rest after a pause this long between
+ * mirrored frames, unless it renders that slowly all the time.
+ */
 export const OBS_LOCAL_PHYSICS_GAP_MS = 250;
 
 /** Max size for converting a local `blob:` worn accessory into an inline data URL for OBS. */
@@ -195,11 +198,31 @@ export function toMirrorPhysicsConfig(config: PhysicsConfig): PhysicsConfig {
   return { ...config, breathEnabled: false, ledPulse: false, autoBlink: false };
 }
 
+/**
+ * Force for one local physics step. A mirrored frame is held until Studio sends the next one, and
+ * its shake impulse must push only once: while the frame is held, only gravity still applies.
+ */
+export function resolveMirrorExternalForce(
+  force: PhysicsExternalForce | undefined,
+  freshFrame: boolean,
+  out: PhysicsExternalForce
+): PhysicsExternalForce | undefined {
+  if (!force) return undefined;
+  if (freshFrame) return force;
+  out.gravityX = force.gravityX;
+  out.gravityY = force.gravityY;
+  out.impulseX = 0;
+  out.impulseY = 0;
+  return out;
+}
+
 export interface MirrorPhysicsResetInput {
   /** The previous rendered frame was a mirrored Studio frame. */
   wasMirroring: boolean;
   /** Time since the previous mirrored frame was stepped. */
   frameGapMs: number;
+  /** The gap before that one. A source that always renders this slowly is not paused. */
+  prevFrameGapMs: number;
   /** `physicsResetSeq` of the current frame. */
   resetSeq: number | undefined;
   /** Highest `physicsResetSeq` already acted on. */
@@ -213,7 +236,9 @@ export interface MirrorPhysicsResetInput {
  */
 export function shouldResetMirrorPhysics(input: MirrorPhysicsResetInput): boolean {
   if (!input.wasMirroring) return true;
-  if (!(input.frameGapMs <= OBS_LOCAL_PHYSICS_GAP_MS)) return true;
+  const paused =
+    !(input.frameGapMs <= OBS_LOCAL_PHYSICS_GAP_MS) && !(input.frameGapMs <= input.prevFrameGapMs * 2);
+  if (paused) return true;
   return Number.isFinite(input.resetSeq) && (input.resetSeq as number) > input.appliedResetSeq;
 }
 
