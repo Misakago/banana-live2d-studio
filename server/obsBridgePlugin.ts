@@ -28,6 +28,13 @@ function attachObsBridge(server: MinimalServer): void {
 
   server.middlewares.use((req, res, next) => {
     if (!req.url || !req.url.startsWith('/api/obs/')) {
+      if (
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        req.headers.accept?.includes('text/html') &&
+        isAuthorizedObsRequest(req, allowLan)
+      ) {
+        res.appendHeader('Server-Timing', 'langcore-obs');
+      }
       next();
       return;
     }

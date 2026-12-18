@@ -33,6 +33,31 @@ export function stageHome(width: number, height: number, guests = 0, rig?: Canva
 
 type StageView = ReturnType<typeof stageHome>;
 
+export function clampStudioZoom(zoom: number): number {
+  return Math.max(0.3, Math.min(50, zoom));
+}
+
+export function clampStudioPan(value: number, zoom: number): number {
+  // Keep the edges of the model reachable at high zoom.
+  const limit = Math.max(0.85, zoom);
+  return Math.max(-limit, Math.min(limit, value));
+}
+
+function viewValue(value: number, previous: number, fallback: number): number {
+  if (Number.isFinite(value)) return value;
+  return Number.isFinite(previous) ? previous : fallback;
+}
+
+/** Demo pan uses clip space. Positive panY moves the model up, negative moves it down. */
+export function sanitizeRenderView(prev: StageView, zoom: number, panX = 0, panY = -0.06): StageView {
+  const nextZoom = clampStudioZoom(viewValue(zoom, prev.zoom, 0.88));
+  return {
+    zoom: nextZoom,
+    panX: clampStudioPan(viewValue(panX, prev.panX, 0), nextZoom),
+    panY: clampStudioPan(viewValue(panY, prev.panY, -0.06), nextZoom),
+  };
+}
+
 export function isHomeView(view: StageView, home: StageView): boolean {
   return Math.abs(view.zoom - home.zoom) < 0.006 &&
     Math.abs(view.panX - home.panX) < 0.006 && Math.abs(view.panY - home.panY) < 0.006;

@@ -445,3 +445,21 @@ test('canAcceptStageInteractiveCommand allows commands only when Studio owns the
     }
   }
 });
+
+test('OBS suppresses Studio toasts and ordinary Studio keeps the same Agent while bridges load', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /const showToast = useCallback\([^\n]+\{\s*if \(isObsMode\) return;/);
+  assert.match(app, /const shouldConnectAgent = !isObsMode \|\| \(obsBridgeChecked && !obsStudioConnected\)/);
+  const effect = app.slice(app.indexOf('if (!shouldConnectAgent)'), app.indexOf('const obsMirrorStreaming =', app.indexOf('if (!shouldConnectAgent)')));
+  assert.match(effect, /new AgentDriverEngine\(/);
+  assert.match(effect, /\}, \[[^\]]*shouldConnectAgent[^\]]*\]\);/);
+  assert.doesNotMatch(effect, /obsBridgeChecked|\bobsStudioConnected\b/);
+});
+
+test('mobile expression names can wrap to more than one line on narrow sheets', () => {
+  const mobile = readFileSync(new URL('../src/components/MobileStudioChrome.tsx', import.meta.url), 'utf8');
+  const button = mobile.match(/data-expr-id=\{preset.id\}[\s\S]*?<\/button>/)[0];
+  assert.match(button, /\bmin-h-10\b/);
+  assert.match(button, /\bwrap-anywhere\b/);
+  assert.doesNotMatch(button, /\b(?:truncate|whitespace-nowrap|line-clamp-\d+)\b/);
+});

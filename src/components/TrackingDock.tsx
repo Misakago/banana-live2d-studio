@@ -621,7 +621,7 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
             <button
               type="button"
               onClick={onToggleIphoneConnect}
-              disabled={iphoneConnecting || iphoneBridgeAvailable === false}
+              disabled={iphoneConnecting || iphoneBridgeAvailable !== true}
               className="md3-interactive w-full h-8.5 rounded-full text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               style={{
                 background: iphoneStatus.connected

@@ -3,9 +3,17 @@ import assert from 'node:assert/strict';
 import {
   applyCursorGazeParams,
   computeCursorGazeTargets,
+  normalizeCursorTarget,
   stepCursorGaze,
 } from '../src/engine/cursorGaze.ts';
 import { createDefaultParams } from '../src/types/live2d.ts';
+
+test('demo cursor clamps pixel coordinates and centers only invalid axes', () => {
+  assert.deepEqual(normalizeCursorTarget(720, 450), { x: 1, y: 1 });
+  assert.deepEqual(normalizeCursorTarget(-720, -0.4), { x: -1, y: -0.4 });
+  assert.deepEqual(normalizeCursorTarget(NaN, 0.25), { x: 0, y: 0.25 });
+  assert.deepEqual(normalizeCursorTarget(Infinity, -Infinity), { x: 0, y: 0 });
+});
 
 test('computeCursorGazeTargets falls back to clamped cursorTarget without eye anchor', () => {
   const res = computeCursorGazeTargets({
