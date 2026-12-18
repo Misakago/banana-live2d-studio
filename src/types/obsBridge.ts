@@ -73,6 +73,8 @@ export interface ObsLiveFrame {
   physicsResetSeq?: number;
   /** Device gravity / shake Studio fed its own physics this frame (gyro mode), for OBS local physics. */
   externalForce?: PhysicsExternalForce;
+  /** Seconds Studio applied `externalForce` for (its frame time). */
+  externalForceDt?: number;
   ts: number;
 }
 
@@ -198,21 +200,58 @@ export function toMirrorPhysicsConfig(config: PhysicsConfig): PhysicsConfig {
   return { ...config, breathEnabled: false, ledPulse: false, autoBlink: false };
 }
 
+/** Shake push (impulse x seconds) a source has received from Studio and not yet applied. */
+export interface MirrorImpulseBudget {
+  x: number;
+  y: number;
+}
+
+const MIRROR_IMPULSE_LIMIT = 1.5;
+/** Most push a source keeps waiting: a third of a second at the physics impulse limit. */
+const MIRROR_IMPULSE_BUDGET_LIMIT = 0.5;
+
+const clampAbs = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+
 /**
- * Force for one local physics step. A mirrored frame is held until Studio sends the next one, and
- * its shake impulse must push only once: while the frame is held, only gravity still applies.
+ * Banks the shake push of one received Studio frame. Studio applied the frame's impulse for
+ * `externalForceDt` seconds; the source may hold the frame for longer, or never step it at all
+ * when it renders slower than Studio, so the push is counted here, once per frame.
+ */
+export function bankMirrorImpulse(budget: MirrorImpulseBudget, frame: ObsLiveFrame): void {
+  const force = frame.externalForce;
+  if (!force) return;
+  const dt = frame.externalForceDt;
+  const held = Number.isFinite(dt) && (dt as number) > 0 ? Math.min(dt as number, 0.05) : 1 / 60;
+  if (Number.isFinite(force.impulseX)) {
+    budget.x = clampAbs(budget.x + force.impulseX * held, MIRROR_IMPULSE_BUDGET_LIMIT);
+  }
+  if (Number.isFinite(force.impulseY)) {
+    budget.y = clampAbs(budget.y + force.impulseY * held, MIRROR_IMPULSE_BUDGET_LIMIT);
+  }
+}
+
+/**
+ * Force for one local physics step: the current frame's gravity, plus as much of the banked shake
+ * push as fits in this step under the physics impulse limit. The total push then matches Studio
+ * at any pair of frame rates, and a frame that stays held adds nothing more.
  */
 export function resolveMirrorExternalForce(
   force: PhysicsExternalForce | undefined,
-  freshFrame: boolean,
+  stepDtSec: number,
+  budget: MirrorImpulseBudget,
   out: PhysicsExternalForce
 ): PhysicsExternalForce | undefined {
-  if (!force) return undefined;
-  if (freshFrame) return force;
+  if (!force) {
+    budget.x = budget.y = 0;
+    return undefined;
+  }
+  const stepDt = Math.min(Math.max(stepDtSec, 0.001), 0.05);
   out.gravityX = force.gravityX;
   out.gravityY = force.gravityY;
-  out.impulseX = 0;
-  out.impulseY = 0;
+  out.impulseX = clampAbs(budget.x / stepDt, MIRROR_IMPULSE_LIMIT);
+  out.impulseY = clampAbs(budget.y / stepDt, MIRROR_IMPULSE_LIMIT);
+  budget.x -= out.impulseX * stepDt;
+  budget.y -= out.impulseY * stepDt;
   return out;
 }
 

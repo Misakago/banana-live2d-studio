@@ -245,6 +245,7 @@ import {
   encodeParamValues,
   paramsArrayChanged,
   resolveObsDriverTier,
+  bankMirrorImpulse,
   resolveMirrorExternalForce,
   resolveObsLocalPhysics,
   resolveObsViewLock,
@@ -877,6 +878,7 @@ export function App() {
   const obsIsPrimaryRef = useRef<boolean>(true);
   const obsStudioConnectedRef = useRef<boolean>(false);
   const obsRemoteFrameRef = useRef<ObsLiveFrame | null>(null);
+  const obsMirrorImpulseRef = useRef({ x: 0, y: 0 });
   const obsLastFrameAtRef = useRef<number>(0);
   const obsSyncedPartStatesRef = useRef<ObsPartStateMap | null>(null);
   const obsLastAppliedKeysRef = useRef<{
@@ -2137,8 +2139,7 @@ export function App() {
     let mirrorStepAt = -Infinity;
     let mirrorPrevGapMs = 0;
     let mirrorResetSeq = 0;
-    let mirrorSteppedFrame: ObsLiveFrame | null = null;
-    const mirrorHeldForce: PhysicsExternalForce = { gravityX: 0, gravityY: 0, impulseX: 0, impulseY: 0 };
+    const mirrorForce: PhysicsExternalForce = { gravityX: 0, gravityY: 0, impulseX: 0, impulseY: 0 };
     let mirrorConfigSource: PhysicsConfig | null = null;
     let mirrorConfig: PhysicsConfig | null = null;
 
@@ -2192,12 +2193,11 @@ export function App() {
               })
             ) {
               physicsRef.current.reset();
+              obsMirrorImpulseRef.current.x = obsMirrorImpulseRef.current.y = 0;
             }
             if (Number.isFinite(resetSeq)) mirrorResetSeq = Math.max(mirrorResetSeq, resetSeq as number);
             mirrorPrevGapMs = frameGapMs;
             mirrorStepAt = now;
-            const freshFrame = remoteFrame !== mirrorSteppedFrame;
-            mirrorSteppedFrame = remoteFrame;
             if (mirrorConfigSource !== physicsConfigRef.current || !mirrorConfig) {
               mirrorConfigSource = physicsConfigRef.current;
               mirrorConfig = toMirrorPhysicsConfig(mirrorConfigSource);
@@ -2207,7 +2207,12 @@ export function App() {
               mirroredFinal,
               mirrorConfig,
               false,
-              resolveMirrorExternalForce(remoteFrame.externalForce, freshFrame, mirrorHeldForce)
+              resolveMirrorExternalForce(
+                remoteFrame.externalForce,
+                dt,
+                obsMirrorImpulseRef.current,
+                mirrorForce
+              )
             );
           }
           obsWasMirroringRef.current = true;
@@ -2514,7 +2519,9 @@ export function App() {
             ...(obsPhysicsResetSeqRef.current > 0
               ? { physicsResetSeq: obsPhysicsResetSeqRef.current }
               : {}),
-            ...(mainForce ? { externalForce: mainForce } : {}),
+            ...(mainForce
+              ? { externalForce: mainForce, externalForceDt: Math.round(dt * 1e5) / 1e5 }
+              : {}),
             ts: Date.now(),
           });
         }
@@ -4294,6 +4301,9 @@ export function App() {
             void applyObsSnapshotRef.current(msg.state);
           } else if (msg.type === 'frame:params') {
             obsRemoteFrameRef.current = msg.frame;
+            if (initialQueryRef.current.obsLocalPhysics) {
+              bankMirrorImpulse(obsMirrorImpulseRef.current, msg.frame);
+            }
             obsLastFrameAtRef.current = performance.now();
           }
         },
