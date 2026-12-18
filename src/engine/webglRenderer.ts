@@ -44,7 +44,6 @@ import {
   computeTongueFallbackPassOpacity,
   computeTongueMouthOpenFloor,
   computeTongueOutPartOpacity,
-  computeTonguePoutDamping,
   createTonguePassPlan,
   deformTongueVertexInto,
   hasDrawnMouthCavityPart,
@@ -53,6 +52,25 @@ import {
   resolveTonguePassPlanInto,
   type TonguePassPlan,
 } from './tongueOut';
+import {
+  DEFAULT_JAW_DROP_PX,
+  MOUTH_OPEN_BLEND_END,
+  computeEffectiveJawMeshDropPx,
+  computeJawDrive,
+  computeMouthOpenAlpha,
+  computeMouthPoutBlend,
+  computeMouthScaleX,
+  computeRoundedMouthScaleY,
+  computeRoundedVowelAmount,
+  computeRoundedVowelLocalScales,
+  computeSafeMouthCornerLiftPx,
+  evalDefaultFaceExtraJawDeltaY,
+  evalJawMeshDeltaY,
+  jawMeshSamples,
+  mouthPoutCoverage,
+  type RigJawMeshConfig,
+} from './mouthJawDeform';
+import { hasGridFold, limitGridBlend, restoreGridWinding } from './meshWinding';
 import {
   resolveEyeGazeConfig,
   resolveSideEyeGaze,
@@ -306,14 +324,24 @@ function outlineDistances(alpha: AlphaMap, bounds: PartRect, verts: Float32Array
   return out;
 }
 
-/** Fills lineDist for the mouth layers whose outline keeps its width (render.mouthLine). */
+interface MouthLine {
+  /** Rest distance to the outline (+ inside, canvas px) and its inward normal, [d, nx, ny]. */
+  readonly distances: Float32Array;
+  /** Scratch for the jaw-shaped mesh before correcting line width. */
+  readonly plain: Float32Array;
+}
+
+/** Prepare the mouth layers whose outline keeps its width (render.mouthLine). */
 function measureMouthLines(parts: readonly LoadedPart[], partMap: ReadonlyMap<string, LoadedPart>): void {
   // The open mouth's layers share the cavity's outline; the rounded mouth has its own.
   const cavity = partMap.get('mouth_cavity');
   for (const part of parts) {
     const ref = part.role === PartRole.MOUTH_POUT ? part
       : part.role === PartRole.MOUTH_CAVITY ? cavity : undefined;
-    part.lineDist = ref?.alpha ? outlineDistances(ref.alpha, ref.meta.bounds, part.basePositions) : null;
+    part.mouthLine = ref?.alpha ? {
+      distances: outlineDistances(ref.alpha, ref.meta.bounds, part.basePositions),
+      plain: new Float32Array(part.basePositions.length),
+    } : null;
   }
 }
 
@@ -777,16 +805,13 @@ interface LoadedPart {
   wireIndexCount: number;
   basePositions: Float32Array;
   deformedPositions: Float32Array;
+  jawReference: Float32Array | null;
   uvs: Float32Array;
   /** Grid layout for point sampling (grip bindings). */
   grid: GripGridMesh;
   /** Alpha of the face base, used to trace its outline for head turns. */
   alpha: AlphaMap | null;
-  /**
-   * Per vertex: rest distance to the mouth outline (canvas px, + inside) and the outline's
-   * inward normal there, [d, nx, ny]; set when render.mouthLine keeps the line's width.
-   */
-  lineDist: Float32Array | null;
+  mouthLine: MouthLine | null;
   // Live per-frame shader outputs stored in-place (zero object/Map allocation)
   liveOpacity: number;
   liveLedGlow: number;
@@ -816,6 +841,7 @@ interface CachedRigEntry {
   drawOrderZScratch: Float64Array;
   drawOrderBangsZScratch: Float64Array;
   mouthCavityParts: LoadedPart[];
+  mouthPoutParts: LoadedPart[];
   mouthTongueParts: LoadedPart[];
   mouthTongueOutParts: LoadedPart[];
   hasIndependentPupilsL: boolean;
@@ -836,6 +862,11 @@ function getLoadedPartBaseOrder(part: LoadedPart): number {
 }
 
 const MAX_RIG_CACHE = 2;
+const CLIP_MASK_MIN_OPACITY = 0.01;
+
+function isMouthLayer(part: LoadedPart): boolean {
+  return part.role === PartRole.MOUTH_GENERIC || isExpressionMouthRole(part.role);
+}
 
 function smoothstep01(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0 || 1e-6)));
@@ -1200,6 +1231,21 @@ function refineAxisBreaks(
   return out;
 }
 
+/** Keep the authored grid and avoid zero-width cells when samples round to the same GPU coordinate. */
+function addAxisSamples(
+  breaks: readonly number[] | null, count: number, start: number, length: number, samples: readonly number[]
+): number[] {
+  const points = breaks ? [...breaks] : Array.from({ length: count + 1 }, (_, i) => i / count);
+  const used = new Set(points.map(t => Math.fround(start + t * length)));
+  for (const sample of samples) {
+    if (sample > start && sample < start + length && !used.has(Math.fround(sample))) {
+      points.push((sample - start) / length);
+      used.add(Math.fround(sample));
+    }
+  }
+  return points.sort((a, b) => a - b);
+}
+
 function computeUnifiedAnchors(
   manifest: RigManifest,
   parts: LoadedPart[],
@@ -1410,6 +1456,8 @@ export class Live2DWebGLRenderer {
   private drawOrderZScratch: Float64Array = new Float64Array(0);
   private drawOrderBangsZScratch: Float64Array = new Float64Array(0);
   private mouthCavityParts: LoadedPart[] = [];
+  private mouthPoutParts: LoadedPart[] = [];
+  private deferredMouthParts: LoadedPart[] | null = null;
   private mouthTongueParts: LoadedPart[] = [];
   private mouthTongueOutParts: LoadedPart[] = [];
   private anchors: UnifiedRigAnchors | null = null;
@@ -1431,6 +1479,7 @@ export class Live2DWebGLRenderer {
   private h9PartDy = new Float32Array(16);
   private warpOut = new Float32Array(2);
   private tongueScratch = new Float32Array(2);
+  private roundedVowelScratch = new Float64Array(3);
   private tmpX = 0;
   private tmpY = 0;
   private lastParams = new Float32Array(PARAM_KEYS.length);
@@ -1498,7 +1547,14 @@ export class Live2DWebGLRenderer {
   private fMouthX = 0;
   private fMouthTongueOut = 0;
   private fHasVisibleDedicatedTongueOut = false;
+  private fPoutAlpha = 0;
+  private fMouthFallbackWeight = 0;
+  private fSingleTopologyRoundness = 0;
   private fHasDrawnMouthCavity = false;
+  private fJawMesh: RigJawMeshConfig | null = null;
+  private fJawCenterX = 0;
+  private fJawDropPx = 0;
+  private fJawMeshDeltaPx = 0;
   private fMouthPress = 0;
   private fMouthShrug = 0;
   private fMouthUpperUp = 0;
@@ -1622,11 +1678,19 @@ export class Live2DWebGLRenderer {
     this.lastHead9AxisActive = false;
     this.drawOrderAngleX = NaN;
     this.mouthCavityParts = [];
+    this.mouthPoutParts = [];
+    this.deferredMouthParts = null;
     this.mouthTongueParts = [];
     this.mouthTongueOutParts = [];
     this.fMouthTongueOut = 0;
     this.fHasVisibleDedicatedTongueOut = false;
+    this.fPoutAlpha = 0;
+    this.fSingleTopologyRoundness = 0;
     this.fHasDrawnMouthCavity = false;
+    this.fJawMesh = null;
+    this.fJawCenterX = 0;
+    this.fJawDropPx = 0;
+    this.fJawMeshDeltaPx = 0;
     this.lastParamsValid = false;
     this.anchors = null;
     this.clipFbo = null;
@@ -1788,6 +1852,11 @@ export class Live2DWebGLRenderer {
     this.drawOrderZScratch = entry.drawOrderZScratch;
     this.drawOrderBangsZScratch = entry.drawOrderBangsZScratch;
     this.mouthCavityParts = entry.mouthCavityParts;
+    this.mouthPoutParts = entry.mouthPoutParts;
+    // Only rigs with a clipped pout need current-frame mask opacity before
+    // deforming the mouth. The authored draw order remains unchanged.
+    this.deferredMouthParts = entry.mouthPoutParts.some(part => part.meta.clipBy)
+      ? entry.parts.filter(isMouthLayer) : null;
     this.mouthTongueParts = entry.mouthTongueParts;
     this.mouthTongueOutParts = entry.mouthTongueOutParts;
     this.anchors = entry.anchors;
@@ -1841,6 +1910,9 @@ export class Live2DWebGLRenderer {
 
     const newParts: LoadedPart[] = [];
     const newPartMap = new Map<string, LoadedPart>();
+    const jawSamples = manifest.jawMesh && manifest.jawMesh.dropPx > 0
+      ? jawMeshSamples(manifest.jawMesh, manifest.mouthCenter[0])
+      : null;
 
     try {
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -1903,6 +1975,19 @@ export class Live2DWebGLRenderer {
           const { x, y, w, h } = meta.bounds;
           uBreaks = gripAxisBreaks(uBreaks, baseCols, x, w, meta.pivot[0], meta.grip.at[0]);
           vBreaks = gripAxisBreaks(vBreaks, baseRows, y, h, meta.pivot[1], meta.grip.at[1]);
+        }
+        const jawLayer =
+          classified.role === PartRole.FACE_BASE || classified.role === PartRole.FACE_EXTRA ||
+          classified.role === PartRole.NECK_SHADOW ||
+          (classified.role === PartRole.BODY_INNER && manifest.faceTurn?.neckJoin);
+        if (jawSamples && jawLayer) {
+          const { x, y, w, h } = meta.bounds;
+          const ub = addAxisSamples(uBreaks, baseCols, x, w, jawSamples.x);
+          const vb = addAxisSamples(vBreaks, baseRows, y, h, jawSamples.y);
+          if (ub.length * vb.length <= 65535) {
+            uBreaks = ub;
+            vBreaks = vb;
+          }
         }
         const cols = uBreaks ? uBreaks.length - 1 : baseCols;
         const rows = vBreaks ? vBreaks.length - 1 : baseRows;
@@ -2054,6 +2139,7 @@ export class Live2DWebGLRenderer {
           wireIndexCount: wireIndices.length,
           basePositions,
           deformedPositions,
+          jawReference: jawLayer ? new Float32Array(deformedPositions.length) : null,
           uvs,
           grid: { positions: deformedPositions, cols, rows, uBreaks, vBreaks, ...meta.bounds },
           alpha:
@@ -2061,7 +2147,7 @@ export class Live2DWebGLRenderer {
             (lineMesh && (meta.id === 'mouth_cavity' || classified.role === PartRole.MOUTH_POUT))
               ? readAlpha(img)
               : null,
-          lineDist: null,
+          mouthLine: null,
           liveOpacity: meta.opacity,
           liveLedGlow: 0,
           liveCheekBlush: 0,
@@ -2143,6 +2229,7 @@ export class Live2DWebGLRenderer {
     const mouthCavityParts = newParts.filter(
       (p) => p.role === PartRole.MOUTH_CAVITY && !isCavityTonguePartId(p.meta.id)
     );
+    const mouthPoutParts = newParts.filter((p) => p.role === PartRole.MOUTH_POUT);
     const mouthTongueParts = newParts.filter(
       (p) => p.role === PartRole.MOUTH_TONGUE || isCavityTonguePartId(p.meta.id)
     );
@@ -2178,6 +2265,7 @@ export class Live2DWebGLRenderer {
       drawOrderZScratch: new Float64Array(newParts.length),
       drawOrderBangsZScratch: new Float64Array(allBangsParts.length),
       mouthCavityParts,
+      mouthPoutParts,
       mouthTongueParts,
       mouthTongueOutParts,
       hasIndependentPupilsL,
@@ -2226,7 +2314,7 @@ export class Live2DWebGLRenderer {
     part.bufferDirty = true;
     if (this.fMouthLine && (part.role === PartRole.MOUTH_CAVITY || part.role === PartRole.MOUTH_POUT)) {
       measureMouthLines(this.parts, this.partMap);
-      for (const p of this.parts) if (p.lineDist) p.needsDeform = true;
+      for (const p of this.parts) if (p.mouthLine) p.needsDeform = true;
     }
     this.lastParamsValid = false;
     return true;
@@ -2237,20 +2325,11 @@ export class Live2DWebGLRenderer {
     for (const p of this.parts) {
       const st = partStates[p.meta.id];
       if (st) {
-        if (p.meta.visible !== st.visible) {
+        if (p.meta.visible !== st.visible || p.meta.opacity !== st.opacity) {
           p.meta.visible = st.visible;
-          if (st.visible) p.needsDeform = true;
-          else this.lastParamsValid = false;
-          if (p.role === PartRole.MOUTH_TONGUE_OUT || p.role === PartRole.MOUTH_CAVITY) {
-            this.lastParamsValid = false;
-          }
-        }
-        if (p.meta.opacity !== st.opacity) {
           p.meta.opacity = st.opacity;
-          p.needsDeform = true;
-          if (p.role === PartRole.MOUTH_TONGUE_OUT || p.role === PartRole.MOUTH_CAVITY) {
-            this.lastParamsValid = false;
-          }
+          p.needsDeform = st.visible;
+          if (!st.visible || isMouthLayer(p)) this.lastParamsValid = false;
         }
       }
       if (
@@ -2502,11 +2581,21 @@ export class Live2DWebGLRenderer {
       this.fMouthUpperUp,
       this.fMouthLowerDown
     );
-    this.tmpX = cx + (px - cx) * Math.max(0.42, this.fMouthScaleX) + this.fMouthShiftX;
+    const rounded = computeRoundedVowelLocalScales(
+      Math.max(0.42, this.fMouthScaleX),
+      this.fMouthScaleY,
+      this.fMouthForm,
+      u,
+      v,
+      this.fSingleTopologyRoundness,
+      this.roundedVowelScratch
+    );
+    const cornerLiftPx = computeSafeMouthCornerLiftPx(this.fMouthForm, b.h, rounded[1], rounded[2]);
+    this.tmpX = cx + (px - cx) * rounded[0] + this.fMouthShiftX;
     this.tmpY =
       topY +
-      (py - topY) * this.fMouthScaleY -
-      this.fMouthForm * 4.2 * cornerLift -
+      (py - topY) * rounded[1] -
+      this.fMouthForm * cornerLiftPx * cornerLift -
       this.fMouthX * (u - 0.5) * 4.8 +
       fineDeltaY;
   }
@@ -2517,9 +2606,8 @@ export class Live2DWebGLRenderer {
    * a line drawn along it keeps its width however wide or flat the mouth gets. Reads and
    * writes tmpX/tmpY (the vertex's plain shape change).
    */
-  private keepMouthLineInPlace(part: LoadedPart, i: number, role: PartRole, b: PartRect,
+  private keepMouthLineInPlace(ld: Float32Array, i: number, role: PartRole, b: PartRect,
     px: number, py: number): void {
-    const ld = part.lineDist!;
     const k = (i >> 1) * 3;
     const d = ld[k], nx = ld[k + 1], ny = ld[k + 2];
     const ad = Math.abs(d);
@@ -2541,6 +2629,31 @@ export class Live2DWebGLRenderer {
     ty /= tl;
     this.tmpX = mx + w * (ox + d * tx - mx);
     this.tmpY = my + w * (oy + d * ty - my);
+  }
+
+  /** Near closure the two outline bands can overlap. Limit their common
+   * correction before the head transform so the mouth never draws over itself. */
+  private prepareMouthLine(part: LoadedPart, line: MouthLine): number {
+    const { basePositions: base, deformedPositions: dst, uvs, role, grid } = part;
+    const b = part.meta.bounds;
+    for (let i = 0; i < base.length; i += 2) {
+      this.mouthShapeInPlace(role, b, base[i], base[i + 1], uvs[i], uvs[i + 1]);
+      line.plain[i] = this.tmpX;
+      line.plain[i + 1] = this.tmpY;
+      this.keepMouthLineInPlace(line.distances, i, role, b, base[i], base[i + 1]);
+      dst[i] = this.tmpX;
+      dst[i + 1] = this.tmpY;
+    }
+    // A compressed, sideways pucker can fold even before line correction.
+    // Use a constant width across the rows as the safe end of that blend.
+    if (role === PartRole.MOUTH_CAVITY && this.fSingleTopologyRoundness > 0 &&
+        hasGridFold(line.plain, grid.cols, grid.rows)) {
+      const cx = b.x + b.w * 0.5, sx = Math.max(0.42, this.fMouthScaleX);
+      for (let i = 0; i < base.length; i += 2) {
+        line.plain[i] = cx + (base[i] - cx) * sx + this.fMouthShiftX;
+      }
+    }
+    return limitGridBlend(line.plain, dst, grid.cols, grid.rows);
   }
 
   /**
@@ -2623,16 +2736,34 @@ export class Live2DWebGLRenderer {
     return c;
   }
 
+  /** The default drop is already part of faceWarpDy. Only overlays and seam targets need to reconstruct it. */
+  private jawDeltaY(x: number, y: number, defaultBounds?: PartRect): number {
+    if (this.fJawMesh) {
+      return this.fJawMeshDeltaPx === 0 ? 0 :
+        evalJawMeshDeltaY(x, y, this.fJawCenterX, this.fJawMesh, this.fJawMeshDeltaPx);
+    }
+    return defaultBounds && this.fJawDropPx !== 0
+      ? evalDefaultFaceExtraJawDeltaY(x, y, defaultBounds, this.fJawDropPx)
+      : 0;
+  }
+
   /** Where face_base draws its rest point (x, y) this frame (the FACE_BASE deform). */
   private faceRestToLiveInPlace(x: number, y: number): void {
     const face = this.partMap.get('face_base');
     const b = face ? face.meta.bounds : { x: 0, y: 0, w: 1, h: 1 };
     const u = (x - b.x) / b.w, v = (y - b.y) / b.h;
     evalCubicWarpDeltaInto(u, v, this.faceWarpDx, this.faceWarpDy, this.warpOut);
+    const jawY = this.jawDeltaY(x, y);
     const chinLock = 1 - Math.pow(Math.max(0, (v - 0.58) / 0.42), 1.5) * 0.68;
     const role = this.skullRole;
     this.skullRole = PartRole.FACE_BASE;
-    this.applyHeadTransformInPlace(x + this.warpOut[0], y + this.warpOut[1], 0.42 * chinLock, 0.36 * chinLock, 0.055);
+    this.applyHeadTransformInPlace(
+      x + this.warpOut[0],
+      y + this.warpOut[1] + jawY,
+      0.42 * chinLock,
+      0.36 * chinLock,
+      0.055
+    );
     this.skullRole = role;
   }
 
@@ -2751,6 +2882,69 @@ export class Live2DWebGLRenderer {
       this.tmpX += (nx - this.tmpX) * smoothW;
       this.tmpY += (ny - this.tmpY) * smoothW;
     }
+  }
+
+  private readonly canClipPout = (id: string): boolean => {
+    const mask = this.partMap.get(id);
+    if (!mask?.meta.visible) return false;
+    if (!isMouthLayer(mask)) return mask.liveOpacity > CLIP_MASK_MIN_OPACITY;
+    // A pout cannot replace the opening that provides its own stencil.
+    if (mask.role !== PartRole.MOUTH_GENERIC) return false;
+    const { opacity, angleOpacity } = mask.meta;
+    const fade = angleOpacity ? evaluateAngleOpacity(angleOpacity, this.fAx * 30, this.fAy * 30, this.fHead9AxisActive) : 1;
+    return opacity * fade * Math.max(0.15, this.fOpenAlpha) * computeMouthPressOpacityScale(this.fMouthPress)
+      > CLIP_MASK_MIN_OPACITY;
+  };
+
+  private preparePout(p: ParamValues): void {
+    const coverage = mouthPoutCoverage(
+      this.mouthPoutParts, p.ParamAngleX, p.ParamAngleY, this.fHead9AxisActive, this.canClipPout
+    );
+    const pout = computeMouthPoutBlend(this.fMouthPucker, this.fMouthFunnel, this.fMouthTongueOut, coverage > 0);
+    // Angle opacity is applied to the drawing in deformPart. Use it here only
+    // to determine how much of the ordinary opening the drawing replaces.
+    this.fPoutAlpha = this.fOpenAlpha * pout;
+    this.fPoutBlend = pout * coverage;
+    this.fHasDrawnMouthCavity = hasDrawnMouthCavityPart(this.mouthCavityParts, this.fOpenAlpha, this.fPoutBlend);
+    this.fMouthFallbackWeight = 1 - coverage;
+    this.fSingleTopologyRoundness = computeRoundedVowelAmount(
+      this.fMouthFunnel, this.fMouthPucker, this.fMouthFallbackWeight
+    );
+    const rawMouthScaleX =
+      0.86 +
+      this.fMouthForm * 0.28 -
+      this.fMouthFunnel * 0.32 -
+      this.fMouthPucker * 0.38 -
+      this.fMouthPress * 0.14 -
+      this.fMouthShrug * 0.10 +
+      this.fMouthUpperUp * 0.08 +
+      this.fMouthLowerDown * 0.06;
+    this.fMouthScaleX = computeMouthScaleX(
+      rawMouthScaleX,
+      this.fMouthForm,
+      this.fMouthFunnel,
+      this.fMouthPucker,
+      this.fMouthPress,
+      this.fMouthShrug,
+      this.fMouthUpperUp,
+      this.fMouthLowerDown,
+      this.fMouthFallbackWeight
+    );
+    const baseMouthScaleY = computeFineMouthScaleY(
+      this.fMouthOpen,
+      this.fMouthFunnel,
+      this.fMouthPucker,
+      this.fMouthPress,
+      this.fMouthUpperUp,
+      this.fMouthLowerDown
+    );
+    this.fMouthScaleY = computeRoundedMouthScaleY(
+      baseMouthScaleY,
+      this.fMouthFunnel,
+      this.fMouthPucker,
+      this.fMouthFallbackWeight
+    );
+    this.fMouthShiftX = this.fMouthX * 7.5;
   }
 
   /**
@@ -2920,35 +3114,9 @@ export class Live2DWebGLRenderer {
     this.fClosedFactorL = Math.max(this.fOpenL < 0.32 ? (0.32 - this.fOpenL) / 0.32 : 0, this.fSmileClosedL);
     this.fClosedFactorR = Math.max(this.fOpenR < 0.32 ? (0.32 - this.fOpenR) / 0.32 : 0, this.fSmileClosedR);
 
-    const openT = smoothstep01(0.10, 0.16, this.fMouthOpen);
-    this.fOpenAlpha = openT;
-    this.fClosedMouthAlpha = 1 - openT;
-    const poutDriver = Math.max(this.fMouthPucker, this.fMouthFunnel);
-    this.fPoutBlend =
-      smoothstep01(0.36, 0.50, poutDriver) * computeTonguePoutDamping(this.fMouthTongueOut);
-    this.fHasDrawnMouthCavity = hasDrawnMouthCavityPart(
-      this.mouthCavityParts,
-      this.fOpenAlpha,
-      this.fPoutBlend
-    );
-    this.fMouthScaleX =
-      0.86 +
-      this.fMouthForm * 0.28 -
-      this.fMouthFunnel * 0.32 -
-      this.fMouthPucker * 0.38 -
-      this.fMouthPress * 0.14 -
-      this.fMouthShrug * 0.10 +
-      this.fMouthUpperUp * 0.08 +
-      this.fMouthLowerDown * 0.06;
-    this.fMouthScaleY = computeFineMouthScaleY(
-      this.fMouthOpen,
-      this.fMouthFunnel,
-      this.fMouthPucker,
-      this.fMouthPress,
-      this.fMouthUpperUp,
-      this.fMouthLowerDown
-    );
-    this.fMouthShiftX = this.fMouthX * 7.5;
+    this.fOpenAlpha = computeMouthOpenAlpha(this.fMouthOpen);
+    this.fClosedMouthAlpha = 1 - this.fOpenAlpha;
+    if (!this.deferredMouthParts) this.preparePout(p);
     this.fTailTravelActive = Math.abs(p.ParamTailSway) > 0.002;
 
     // Bust field (amplitudes in px, scaled by the rig's own amount)
@@ -2978,8 +3146,21 @@ export class Live2DWebGLRenderer {
     this.faceWarpDx.fill(0);
     this.faceWarpDy.fill(0);
     const puffX = this.fCheekPuff * 12.0;
-    const jawDrop =
-      this.fMouthOpen * 5.8 + this.fMouthLowerDown * 2.4 - this.fMouthShrug * 2.2;
+    const jawDrive = computeJawDrive(
+      this.fMouthOpen,
+      this.fMouthFunnel,
+      this.fMouthLowerDown,
+      this.fMouthShrug
+    );
+    this.fJawMesh = manifest.jawMesh ?? null;
+    this.fJawCenterX = manifest.mouthCenter[0];
+    if (this.fJawMesh) {
+      this.fJawMeshDeltaPx = computeEffectiveJawMeshDropPx(this.fJawMesh, jawDrive, Math.hypot(this.fAx, this.fAy));
+      this.fJawDropPx = 0;
+    } else {
+      this.fJawMeshDeltaPx = 0;
+      this.fJawDropPx = jawDrive * DEFAULT_JAW_DROP_PX;
+    }
     const midFaceLift =
       this.fNoseSneer > 0 || this.fMouthUpperUp > 0
         ? -(this.fNoseSneer * 2.0 + this.fMouthUpperUp * 1.1)
@@ -2997,8 +3178,7 @@ export class Live2DWebGLRenderer {
     this.faceWarpDx[13] = turnCheek * 0.18;
     this.faceWarpDx[14] = turnCheek * 0.18;
     this.faceWarpDx[15] = puffX * 0.4 + turnCheek * 0.22;
-    this.faceWarpDy[13] = jawDrop;
-    this.faceWarpDy[14] = jawDrop;
+    this.faceWarpDy[13] = this.faceWarpDy[14] = this.fJawDropPx;
 
     this.backHairWarpDx.fill(0);
     this.backHairWarpDy.fill(0);
@@ -3061,10 +3241,29 @@ export class Live2DWebGLRenderer {
     }
   }
 
-  private deformPart(part: LoadedPart, p: ParamValues, anchors: UnifiedRigAnchors): void {
+  /** Only check the extra jaw motion against this pose. A turned face can
+   * already have edge-on cells, so a single cell must not stop the whole chin. */
+  private guardJaw(part: LoadedPart, p: ParamValues, anchors: UnifiedRigAnchors): void {
+    const ref = part.jawReference;
+    if (!ref || (this.fJawMesh ? !this.fJawMeshDeltaPx : !this.fMouthFunnel)) return;
+    const { positions, cols, rows } = part.grid;
+    if (!hasGridFold(positions, cols, rows, part.basePositions)) return;
+    const drop = this.fJawDropPx, meshDrop = this.fJawMeshDeltaPx;
+    this.fJawMeshDeltaPx = 0;
+    this.fJawDropPx = this.fJawMesh ? 0 : DEFAULT_JAW_DROP_PX * computeJawDrive(
+      this.fMouthOpen, 0, this.fMouthLowerDown, this.fMouthShrug
+    );
+    this.faceWarpDy[13] = this.faceWarpDy[14] = this.fJawDropPx;
+    this.deformPart(part, p, anchors, ref);
+    this.fJawMeshDeltaPx = meshDrop;
+    this.fJawDropPx = drop;
+    this.faceWarpDy[13] = this.faceWarpDy[14] = drop;
+    restoreGridWinding(ref, positions, cols, rows);
+  }
+
+  private deformPart(part: LoadedPart, p: ParamValues, anchors: UnifiedRigAnchors, dst = part.deformedPositions): void {
     const role = part.role;
     const base = part.basePositions;
-    const dst = part.deformedPositions;
     const uvs = part.uvs;
     const b = part.meta.bounds;
 
@@ -3145,7 +3344,7 @@ export class Live2DWebGLRenderer {
     if (role === PartRole.MOUTH_CLOSED) {
       opacity *= this.fClosedMouthAlpha;
     } else if (role === PartRole.MOUTH_POUT) {
-      opacity *= this.fOpenAlpha * this.fPoutBlend;
+      opacity *= this.fPoutAlpha;
     } else if (role === PartRole.MOUTH_CAVITY) {
       if (isCavityTonguePartId(part.meta.id)) {
         opacity = computeInnerTongueOpacity(
@@ -3309,6 +3508,22 @@ export class Live2DWebGLRenderer {
         this.h9PartDy
       );
     const hasH9Warp = h9GroupActive || h9PartActive;
+    const line = !frame && this.fMouthLine ? part.mouthLine : null;
+    // The winding limit is computed on the already rounded mesh. Even a
+    // partial round vowel needs the full limit. Only the opening guard fades.
+    const roundedCavity = role === PartRole.MOUTH_CAVITY && this.fSingleTopologyRoundness > 0;
+    const lineGuard = !line ? 0 : roundedCavity ? 1 : 1 - smoothstep01(0.10, MOUTH_OPEN_BLEND_END, mouthOpen);
+    const lineWeight = line && lineGuard > 0 ? 1 - lineGuard * (1 - this.prepareMouthLine(part, line)) : 1;
+    const joinsNeck = role === PartRole.BODY_INNER || role === PartRole.NECK_SHADOW ||
+      role === PartRole.FACE_BASE || role === PartRole.FACE_EXTRA;
+    const neckJoin = joinsNeck ? this.neckJoin : undefined;
+    const faceBaseBounds = !this.fJawMesh && joinsNeck ? this.partMap.get('face_base')?.meta.bounds : undefined;
+    // The horizontal smoothstep has peak slope 3 * drop / width. Where its
+    // rolled X offset approaches a whole cell, move along the neck's own axis
+    // instead to avoid crossing adjacent columns on narrow, unpinned shadows.
+    const neckJawWeight = role === PartRole.NECK_SHADOW && this.fJawMesh
+      ? smoothstep01(0.5, 1, 3 * Math.abs(this.fJawMeshDeltaPx * this.fSinHeadRoll) / this.fJawMesh.width)
+      : 0;
 
     for (let i = 0; i < base.length; i += 2) {
       const bx0 = base[i];
@@ -3318,6 +3533,7 @@ export class Live2DWebGLRenderer {
 
       let x = bx0;
       let y = by0;
+      let overlayDrop = 0;
       if (bustSoft) {
         this.applyBustFieldInPlace(bx0, by0);
         x = this.tmpX;
@@ -3347,7 +3563,8 @@ export class Live2DWebGLRenderer {
           this.fMouthScaleY,
           this.fMouthShiftX,
           this.fMouthTongueOut,
-          isFallbackTongue
+          isFallbackTongue,
+          this.fMouthFallbackWeight
         );
         this.applyHeadTransformInPlace(this.expressionPoint[0], this.expressionPoint[1], 0.76, 0.70, 0.05, true);
         x = this.tmpX;
@@ -3608,9 +3825,11 @@ export class Live2DWebGLRenderer {
             y = this.tmpY + below * this.fCosHeadRoll;
             break;
           }
-          this.applyNeckDeformInPlace(x + ax * 4.5, y - ay * 4.5);
-          x = this.tmpX;
-          y = this.tmpY;
+          const jawDy = this.jawDeltaY(bx0, by0, faceBaseBounds);
+          const neckDy = jawDy * neckJawWeight;
+          this.applyNeckDeformInPlace(x + ax * 4.5, y - ay * 4.5 + neckDy);
+          x = this.tmpX - (jawDy - neckDy) * this.fSinHeadRoll;
+          y = this.tmpY + (jawDy - neckDy) * this.fCosHeadRoll;
           break;
         }
         case PartRole.TWINTAIL: {
@@ -3768,7 +3987,7 @@ export class Live2DWebGLRenderer {
         case PartRole.FACE_BASE: {
           evalCubicWarpDeltaInto(u, v, this.faceWarpDx, this.faceWarpDy, this.warpOut);
           x += this.warpOut[0];
-          y += this.warpOut[1];
+          y += this.warpOut[1] + this.jawDeltaY(bx0, by0);
           const chinLock = 1 - Math.pow(Math.max(0, (v - 0.58) / 0.42), 1.5) * 0.68;
           this.applyHeadTransformInPlace(x, y, 0.42 * chinLock, 0.36 * chinLock, 0.055);
           x = this.tmpX;
@@ -3776,7 +3995,8 @@ export class Live2DWebGLRenderer {
           break;
         }
         case PartRole.FACE_EXTRA: {
-          this.applyHeadTransformInPlace(x, y, 0.45, 0.38, 0.05);
+          overlayDrop = this.jawDeltaY(bx0, by0, faceBaseBounds);
+          this.applyHeadTransformInPlace(x, y + overlayDrop, 0.45, 0.38, 0.05);
           x = this.tmpX;
           y = this.tmpY;
           break;
@@ -4086,21 +4306,17 @@ export class Live2DWebGLRenderer {
           y = this.tmpY;
           break;
         }
-        case PartRole.MOUTH_POUT: {
-          this.mouthShapeInPlace(role, b, x, y, u, v);
-          if (part.lineDist && this.fMouthLine) this.keepMouthLineInPlace(part, i, role, b, x, y);
-          x = this.tmpX;
-          y = this.tmpY;
-          this.applyHeadTransformInPlace(x, y, 0.77, 0.71, 0.05, true);
-          x = this.tmpX;
-          y = this.tmpY;
-          break;
-        }
+        case PartRole.MOUTH_POUT:
         case PartRole.MOUTH_CAVITY: {
-          this.mouthShapeInPlace(role, b, x, y, u, v);
-          if (part.lineDist && this.fMouthLine) this.keepMouthLineInPlace(part, i, role, b, x, y);
-          x = this.tmpX;
-          y = this.tmpY;
+          if (line && lineGuard > 0) {
+            x = line.plain[i] + lineWeight * (dst[i] - line.plain[i]);
+            y = line.plain[i + 1] + lineWeight * (dst[i + 1] - line.plain[i + 1]);
+          } else {
+            this.mouthShapeInPlace(role, b, x, y, u, v);
+            if (line) this.keepMouthLineInPlace(line.distances, i, role, b, x, y);
+            x = this.tmpX;
+            y = this.tmpY;
+          }
           if (
             isCavityTonguePartId(part.meta.id) &&
             !this.fHasVisibleDedicatedTongueOut &&
@@ -4119,7 +4335,8 @@ export class Live2DWebGLRenderer {
             x = this.tongueScratch[0];
             y = this.tongueScratch[1];
           }
-          this.applyHeadTransformInPlace(x, y, 0.76, 0.70, 0.05, true);
+          const pout = role === PartRole.MOUTH_POUT;
+          this.applyHeadTransformInPlace(x, y, pout ? 0.77 : 0.76, pout ? 0.71 : 0.70, 0.05, true);
           x = this.tmpX;
           y = this.tmpY;
           break;
@@ -4298,23 +4515,36 @@ export class Live2DWebGLRenderer {
         }
       }
 
-      if (this.neckJoin && (role === PartRole.BODY_INNER || role === PartRole.NECK_SHADOW ||
-          role === PartRole.FACE_BASE)) {
-        const [jx,jy] = this.neckJoin;
+      if (neckJoin && (role !== PartRole.FACE_EXTRA || overlayDrop !== 0)) {
+        const [jx,jy] = neckJoin;
         const d = Math.hypot((bx0-jx)*0.76, by0-jy) / this.poseSpan;
         if (d < 1.22) {
           // Same projected patch on both sides of an illustrated jaw/neck seam.
           const t = Math.min(1, Math.max(0, (1.22-d)/0.88));
           const w = t*t*(3-2*t);
-          this.skull.project(bx0, by0, PartRole.FACE_BASE, false);
-          const dx = this.skull.x-this.fHeadBase0X, dy = this.skull.y-this.fHeadBase0Y;
-          const hx = this.fLiveHeadPivotX + dx*this.fCosHeadRoll - dy*this.fSinHeadRoll;
-          const hy = this.fLiveHeadPivotY + dx*this.fSinHeadRoll + dy*this.fCosHeadRoll;
-          this.evalBodyPointInPlace(bx0, by0, 1, true);
           const gain = Math.min(1, 6*(Math.abs(this.fAx)+Math.abs(this.fAy)+Math.abs(this.fAzRad)));
           const blend = w*gain;
-          x += (hx*0.68 + this.tmpX*0.32 - x)*blend;
-          y += (hy*0.68 + this.tmpY*0.32 - y)*blend;
+          const bodyShare = 0.32;
+          if (role === PartRole.FACE_EXTRA) {
+            // Keep the painted overlay on its original head pose. Only the
+            // jaw displacement inherits the seam's 32% body contribution.
+            this.applyHeadTransformInPlace(bx0, by0, 0.45, 0.38, 0.05);
+            const headDX = x - this.tmpX, headDY = y - this.tmpY;
+            this.evalBodyPointInPlace(bx0, by0, 1, true);
+            const bodyX = this.tmpX, bodyY = this.tmpY;
+            this.evalBodyPointInPlace(bx0, by0 + overlayDrop, 1, true);
+            x += (this.tmpX - bodyX - headDX) * bodyShare * blend;
+            y += (this.tmpY - bodyY - headDY) * bodyShare * blend;
+          } else {
+            const seamY = by0 + this.jawDeltaY(bx0, by0, faceBaseBounds);
+            this.skull.project(bx0, seamY, PartRole.FACE_BASE, false);
+            const dx = this.skull.x-this.fHeadBase0X, dy = this.skull.y-this.fHeadBase0Y;
+            const hx = this.fLiveHeadPivotX + dx*this.fCosHeadRoll - dy*this.fSinHeadRoll;
+            const hy = this.fLiveHeadPivotY + dx*this.fSinHeadRoll + dy*this.fCosHeadRoll;
+            this.evalBodyPointInPlace(bx0, seamY, 1, true);
+            x += (hx*(1-bodyShare) + this.tmpX*bodyShare - x)*blend;
+            y += (hy*(1-bodyShare) + this.tmpY*bodyShare - y)*blend;
+          }
           if (role === PartRole.BODY_INNER) {
             // Carry the hidden neck edge under the jaw at either pitch extreme.
             y -= blend*this.poseSpan*(0.095*Math.abs(this.fAy)+0.03*Math.abs(this.fAx));
@@ -4618,9 +4848,16 @@ export class Live2DWebGLRenderer {
       this.prepareFrameKinematics(params, manifest, anchors, timeSec, active9Axis);
       for (let i = 0; i < this.parts.length; i++) {
         const part = this.parts[i];
-        if (!part.meta.visible) continue;
+        if (!part.meta.visible || (this.deferredMouthParts && isMouthLayer(part))) continue;
         if (frameChanged || part.needsDeform || part.meta.grip) {
           this.deformPart(part, params, anchors);
+          if (part.jawReference) this.guardJaw(part, params, anchors);
+        }
+      }
+      if (this.deferredMouthParts) {
+        this.preparePout(params);
+        for (const part of this.deferredMouthParts) {
+          if (part.meta.visible) this.deformPart(part, params, anchors);
         }
       }
       this.applyGripBindings();
@@ -4679,7 +4916,7 @@ export class Live2DWebGLRenderer {
 
       if (part.meta.clipBy && part.role !== PartRole.MOUTH_TONGUE_OUT) {
         const maskPart = this.partMap.get(part.meta.clipBy);
-        if (maskPart && maskPart.meta.visible && maskPart.liveOpacity > 0.01) {
+        if (maskPart && maskPart.meta.visible && maskPart.liveOpacity > CLIP_MASK_MIN_OPACITY) {
           if (!this.skull.active) {
           this.setStencilTest(true);
           gl.clear(gl.STENCIL_BUFFER_BIT);
@@ -4992,11 +5229,19 @@ export class Live2DWebGLRenderer {
     this.lastHead9AxisActive = false;
     this.drawOrderAngleX = NaN;
     this.mouthCavityParts = [];
+    this.mouthPoutParts = [];
+    this.deferredMouthParts = null;
     this.mouthTongueParts = [];
     this.mouthTongueOutParts = [];
     this.fMouthTongueOut = 0;
     this.fHasVisibleDedicatedTongueOut = false;
+    this.fPoutAlpha = 0;
+    this.fSingleTopologyRoundness = 0;
     this.fHasDrawnMouthCavity = false;
+    this.fJawMesh = null;
+    this.fJawCenterX = 0;
+    this.fJawDropPx = 0;
+    this.fJawMeshDeltaPx = 0;
     this.lastParamsValid = false;
     this.anchors = null;
     this.manifest = null;
