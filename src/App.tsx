@@ -659,6 +659,7 @@ export function App() {
   const [obsBridgeStatus, setObsBridgeStatus] = useState<ObsBridgeStatus>(UNAVAILABLE_OBS_STATUS);
   const [obsBridgeChecked, setObsBridgeChecked] = useState(false);
   const [obsLockView, setObsLockView] = useState<boolean>(false);
+  const [obsPauseRender, setObsPauseRender] = useState<boolean>(false);
   const [obsStudioConnected, setObsStudioConnected] = useState<boolean>(false);
   const [pipSupported] = useState<boolean>(() => isDocumentPipSupported());
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
@@ -918,6 +919,7 @@ export function App() {
   const obsViewThrottleTimerRef = useRef<number | null>(null);
   const obsLastViewPushAtRef = useRef<number>(0);
   const obsLockViewRef = useRef<boolean>(false);
+  const obsPauseRenderRef = useRef<boolean>(false);
   const obsLockedViewRef = useRef<{ zoom: number; panX: number; panY: number } | null>(null);
   const agentDriverRef = useRef<AgentDriverEngine | null>(null);
 
@@ -2160,6 +2162,9 @@ export function App() {
         obsMirrorStreaming,
         isBackgroundTick,
         documentHidden: document.hidden,
+        // Holo Card and the mobile feedback view read the stage canvas, so they keep it drawn.
+        pauseMainRender:
+          obsPauseRenderRef.current && !holoCardOpenRef.current && !mobileFeedbackViewRef.current,
       });
       if (loopPolicy.skipFrame) {
         return;
@@ -3893,6 +3898,25 @@ export function App() {
     setObsLockView(next);
   }, []);
 
+  const handleToggleObsPauseRender = useCallback(() => {
+    const next = !obsPauseRenderRef.current;
+    obsPauseRenderRef.current = next;
+    setObsPauseRender(next);
+  }, []);
+
+  // Mirrors the main-loop policy: the stage is frozen only while an OBS source receives frames.
+  const obsRenderPaused =
+    obsPauseRender &&
+    !isObsMode &&
+    obsBridgeStatus.available &&
+    obsBridgeStatus.obsCount > 0 &&
+    obsBridgeStatus.isPrimary !== false &&
+    !petStatus.open &&
+    !sarCardOpen &&
+    !miniStageOpen &&
+    !holoCardOpen &&
+    !mobileFeedback;
+
   const handleCopyObsUrl = useCallback(() => {
     const obsUrl = buildObsTransparentUrl({
       origin: window.location.origin,
@@ -5477,6 +5501,8 @@ export function App() {
                 obsBridgeStatus={obsBridgeStatus}
                 obsLockView={obsLockView}
                 onToggleObsLockView={handleToggleObsLockView}
+                obsPauseRender={obsPauseRender}
+                onToggleObsPauseRender={handleToggleObsPauseRender}
               />
 
               <InspectorPanel
@@ -5627,10 +5653,32 @@ export function App() {
                 ? 0
                 : isSwitchingCharacter
                   ? 0.65
-                  : 1,
+                  : obsRenderPaused
+                    ? 0.35
+                    : 1,
             transform: isSwitchingCharacter ? 'scale(0.985)' : 'scale(1)',
           }}
         />
+
+        {obsRenderPaused && (
+          <button
+            type="button"
+            onClick={handleToggleObsPauseRender}
+            className="md3-interactive pointer-events-auto z-30 px-3 py-1.5 rounded-full text-[12px] font-medium cursor-pointer whitespace-nowrap"
+            style={{
+              position: 'fixed',
+              left: '50%',
+              top: 84,
+              transform: 'translateX(-50%)',
+              background: 'var(--md-sys-color-surface-container-high)',
+              color: 'var(--md-sys-color-on-surface)',
+              border: '1px solid var(--md-sys-color-outline-variant)',
+              boxShadow: 'var(--hig-shadow-md)',
+            }}
+          >
+            {t.obsRenderPausedBadge}
+          </button>
+        )}
 
         {transformFlashColor && (
           <div

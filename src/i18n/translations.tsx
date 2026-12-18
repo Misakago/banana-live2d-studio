@@ -204,6 +204,9 @@ export interface TranslationDict {
   obsSyncing: string;
   obsFollowView: string;
   obsLockView: string;
+  obsPauseRender: string;
+  obsPauseRenderTip: string;
+  obsRenderPausedBadge: string;
   iphoneBridgeLocalOnly: string;
   toastIphoneNeedIp: string;
   toastIphoneInvalidIp: string;
@@ -586,6 +589,9 @@ const ZH_CN: TranslationDict = {
   obsSyncing: 'OBS 已连接',
   obsFollowView: '跟随构图',
   obsLockView: '锁定构图',
+  obsPauseRender: '主窗口停画',
+  obsPauseRenderTip: 'OBS 源连接时，主窗口只计算不绘制，省下一份渲染开销；OBS 断开后自动恢复',
+  obsRenderPausedBadge: '主窗口已暂停绘制，画面在 OBS 中 · 点击恢复',
   iphoneBridgeLocalOnly: 'iPhone UDP 桥接需在本地运行 npm run dev / preview 使用',
   toastIphoneNeedIp: '请先输入 iPhone 局域网 IP',
   toastIphoneInvalidIp: '请输入有效的 IPv4 地址（例如 192.168.1.105）',
@@ -1028,6 +1034,9 @@ const ZH_TW: TranslationDict = {
   obsSyncing: 'OBS 已連線',
   obsFollowView: '跟隨構圖',
   obsLockView: '鎖定構圖',
+  obsPauseRender: '主視窗停畫',
+  obsPauseRenderTip: 'OBS 來源連線時，主視窗只計算不繪製，省下一份渲染開銷；OBS 斷開後自動恢復',
+  obsRenderPausedBadge: '主視窗已暫停繪製，畫面在 OBS 中 · 點擊恢復',
   iphoneBridgeLocalOnly: 'iPhone UDP 橋接需在本地執行 npm run dev / preview 使用',
   toastIphoneNeedIp: '請先輸入 iPhone 區域網路 IP',
   toastIphoneInvalidIp: '請輸入有效的 IPv4 位址（例如 192.168.1.105）',
@@ -1470,6 +1479,9 @@ const EN: TranslationDict = {
   obsSyncing: 'OBS Connected',
   obsFollowView: 'Follow View',
   obsLockView: 'Lock View',
+  obsPauseRender: 'Pause Studio drawing',
+  obsPauseRenderTip: 'While an OBS source is connected, Studio only computes and stops drawing, saving one render pass. Drawing resumes when OBS disconnects.',
+  obsRenderPausedBadge: 'Studio drawing is paused; the model is shown in OBS · Click to resume',
   iphoneBridgeLocalOnly: 'iPhone UDP bridge requires running locally via npm run dev / preview',
   toastIphoneNeedIp: 'Enter your iPhone LAN IP first',
   toastIphoneInvalidIp: 'Enter a valid IPv4 address (e.g. 192.168.1.105)',
@@ -1912,6 +1924,9 @@ const JA: TranslationDict = {
   obsSyncing: 'OBS 接続中',
   obsFollowView: '構図連動',
   obsLockView: '構図固定',
+  obsPauseRender: 'メイン描画停止',
+  obsPauseRenderTip: 'OBS ソース接続中はメインウィンドウが計算のみ行い描画を止めます。OBS が切断されると自動で再開します。',
+  obsRenderPausedBadge: 'メインウィンドウの描画を停止中（映像は OBS に表示）· クリックで再開',
   iphoneBridgeLocalOnly: 'iPhone UDP 連携はローカルの npm run dev / preview で利用できます',
   toastIphoneNeedIp: '先に iPhone の LAN IP を入力してください',
   toastIphoneInvalidIp: '有効な IPv4 アドレスを入力してください',
@@ -2354,6 +2369,9 @@ const KO: TranslationDict = {
   obsSyncing: 'OBS 연결됨',
   obsFollowView: '구도 연동',
   obsLockView: '구도 고정',
+  obsPauseRender: '메인 그리기 중지',
+  obsPauseRenderTip: 'OBS 소스가 연결된 동안 메인 창은 계산만 하고 그리지 않습니다. OBS 연결이 끊기면 자동으로 다시 그립니다.',
+  obsRenderPausedBadge: '메인 창 그리기 일시 중지됨(화면은 OBS에 표시) · 클릭하여 다시 시작',
   iphoneBridgeLocalOnly: 'iPhone UDP 브리지는 로컬 npm run dev / preview 실행 시 사용할 수 있습니다',
   toastIphoneNeedIp: '먼저 iPhone 로컬 IP를 입력하세요',
   toastIphoneInvalidIp: '유효한 IPv4 주소를 입력하세요',

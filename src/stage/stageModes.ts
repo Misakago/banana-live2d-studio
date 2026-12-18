@@ -53,6 +53,8 @@ export interface MainLoopPolicyInput {
   obsMirrorStreaming: boolean;
   isBackgroundTick: boolean;
   documentHidden: boolean;
+  /** The user asked Studio to stop drawing its own stage while an OBS source shows the model. */
+  pauseMainRender?: boolean;
 }
 
 export interface MainLoopPolicy {
@@ -263,6 +265,17 @@ export function resolveMainLoopPolicy(input: MainLoopPolicyInput): MainLoopPolic
       renderMainStage: false,
       renderMiniStage: false,
       syncUiState: false,
+    };
+  }
+
+  // Only while an OBS source is really receiving frames: when it disconnects, Studio draws again
+  // on its own, so the model is never left with no visible copy.
+  if (input.pauseMainRender && input.obsMirrorStreaming && !input.miniStageOpen) {
+    return {
+      skipFrame: false,
+      renderMainStage: false,
+      renderMiniStage: false,
+      syncUiState: true,
     };
   }
 

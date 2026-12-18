@@ -83,6 +83,8 @@ interface TrackingDockProps {
   obsBridgeStatus?: ObsBridgeStatus;
   obsLockView?: boolean;
   onToggleObsLockView?: () => void;
+  obsPauseRender?: boolean;
+  onToggleObsPauseRender?: () => void;
 }
 
 export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
@@ -125,6 +127,8 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
   obsBridgeStatus,
   obsLockView = false,
   onToggleObsLockView,
+  obsPauseRender = false,
+  onToggleObsPauseRender,
 }) => {
   const { locale, t } = useI18n();
   const extras = useStudioExtras(locale);
@@ -817,6 +821,28 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
               </button>
             )}
           </div>
+
+          {obsBridgeStatus?.available && onToggleObsPauseRender && (
+            <button
+              type="button"
+              aria-pressed={obsPauseRender}
+              onClick={onToggleObsPauseRender}
+              data-tooltip={t.obsPauseRenderTip}
+              title={t.obsPauseRenderTip}
+              className="md3-interactive flex items-center justify-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium cursor-pointer"
+              style={{
+                background: obsPauseRender
+                  ? 'var(--md-sys-color-primary-container)'
+                  : 'var(--md-sys-color-surface-container)',
+                color: obsPauseRender
+                  ? 'var(--md-sys-color-on-primary-container)'
+                  : 'var(--md-sys-color-on-surface-variant)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
+              }}
+            >
+              <span>{t.obsPauseRender}</span>
+            </button>
+          )}
 
           <button
             type="button"

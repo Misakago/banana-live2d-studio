@@ -445,3 +445,35 @@ test('canAcceptStageInteractiveCommand allows commands only when Studio owns the
     }
   }
 });
+
+test('resolveMainLoopPolicy stops drawing the Studio stage only while an OBS source is receiving frames', () => {
+  const base = {
+    isObsMode: false,
+    sarCardOpen: false,
+    petOpen: false,
+    miniStageOpen: false,
+    obsMirrorStreaming: true,
+    isBackgroundTick: false,
+    documentHidden: false,
+    pauseMainRender: true,
+  };
+  // Paused with a live OBS source: keep stepping and syncing the panel, draw nothing.
+  assert.deepEqual(resolveMainLoopPolicy(base), {
+    skipFrame: false,
+    renderMainStage: false,
+    renderMiniStage: false,
+    syncUiState: true,
+  });
+  // No OBS source (never connected, or it dropped): Studio draws again on its own.
+  assert.equal(resolveMainLoopPolicy({ ...base, obsMirrorStreaming: false }).renderMainStage, true);
+  // Mini Stage keeps its own renderer.
+  assert.deepEqual(resolveMainLoopPolicy({ ...base, miniStageOpen: true }), {
+    skipFrame: false,
+    renderMainStage: false,
+    renderMiniStage: true,
+    syncUiState: true,
+  });
+  // The OBS page itself always draws, and the switch is off by default.
+  assert.equal(resolveMainLoopPolicy({ ...base, isObsMode: true }).renderMainStage, true);
+  assert.equal(resolveMainLoopPolicy({ ...base, pauseMainRender: undefined }).renderMainStage, true);
+});
