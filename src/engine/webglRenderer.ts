@@ -1383,6 +1383,11 @@ function computeUnifiedAnchors(
   };
 }
 
+export interface Live2DWebGLDisposeOptions {
+  /** Release the WebGL2 context via WEBGL_lose_context; only pass for disposable offscreen canvases. */
+  releaseContext?: boolean;
+}
+
 export class Live2DWebGLRenderer {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
@@ -1641,13 +1646,17 @@ export class Live2DWebGLRenderer {
   };
 
   private readonly handleContextRestored = (): void => {
-    if (this.disposed) return;
-    this.contextLost = false;
+    if (this.disposed || !this.contextLost || this.gl.isContextLost()) return;
     this.initProgramAndUniforms();
+    this.contextLost = false;
     this.onContextRestoredCallback?.();
   };
 
-  constructor(canvas: HTMLCanvasElement, options?: { onContextRestored?: () => void }) {
+  constructor(canvas: HTMLCanvasElement, options?: {
+    onContextRestored?: () => void;
+    /** Only for a disposable canvas whose caller cannot reuse it after construction fails. */
+    releaseContextOnInitFailure?: boolean;
+  }) {
     this.canvas = canvas;
     this.onContextRestoredCallback = options?.onContextRestored ?? null;
     const gl = canvas.getContext('webgl2', {
@@ -1659,9 +1668,14 @@ export class Live2DWebGLRenderer {
     });
     if (!gl) throw new Error('WebGL2 is not supported in this browser.');
     this.gl = gl;
-    this.program = createProgram(gl);
-    this.bindUniformLocations();
-    this.resetGlStateCache();
+    try {
+      this.program = createProgram(gl);
+      this.bindUniformLocations();
+      this.resetGlStateCache();
+    } catch (err) {
+      if (options?.releaseContextOnInitFailure) this.releaseContext();
+      throw err;
+    }
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
@@ -4945,9 +4959,15 @@ export class Live2DWebGLRenderer {
     return this.canvas.toDataURL('image/png');
   }
 
-  public dispose(): void {
+  private releaseContext(): void {
+    if (!this.gl.isContextLost()) this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  public dispose(options?: Live2DWebGLDisposeOptions): void {
+    if (this.disposed) return;
     this.loadVersion++;
     this.disposed = true;
+    this.onContextRestoredCallback = null;
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.canvasResizeObserver?.disconnect();
@@ -4960,7 +4980,7 @@ export class Live2DWebGLRenderer {
     this.cachedClientRect = null;
     const gl = this.gl;
 
-    if (!this.contextLost) {
+    if (!this.contextLost && !gl.isContextLost()) {
       for (const entry of this.rigCache) {
         this.releaseParts(entry.parts);
       }
@@ -4972,6 +4992,8 @@ export class Live2DWebGLRenderer {
       if (this.clipFbo) gl.deleteFramebuffer(this.clipFbo);
       if (this.clipTex) gl.deleteTexture(this.clipTex);
     }
+    // GL can be live even when rebuilding the program failed and the old handles are invalid.
+    if (options?.releaseContext) this.releaseContext();
     this.clipFbo = null;
     this.clipTex = null;
     this.rigCache = [];
