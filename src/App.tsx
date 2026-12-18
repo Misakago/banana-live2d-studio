@@ -245,7 +245,10 @@ import {
   encodeParamValues,
   paramsArrayChanged,
   resolveObsDriverTier,
+  resolveObsLocalPhysics,
   resolveObsViewLock,
+  shouldResetMirrorPhysics,
+  toMirrorPhysicsConfig,
   type ObsBridgeMessage,
   type ObsBridgeStatus,
   type ObsLiveFrame,
@@ -465,6 +468,7 @@ function parseInitialQuery() {
   const sp = new URLSearchParams(window.location.search);
   const obsMode = sp.get('obs') === '1' || sp.get('obs') === 'true';
   const obsLockView = resolveObsViewLock(window.location.search);
+  const obsLocalPhysics = obsMode && resolveObsLocalPhysics(window.location.search);
   const holoCard =
     !obsMode && (sp.get('card') === '1' || sp.get('card') === 'true' || sp.get('holo') === '1');
   const rawCharParam = sp.get('char');
@@ -495,6 +499,7 @@ function parseInitialQuery() {
   return {
     obsMode,
     obsLockView,
+    obsLocalPhysics,
     explicitWebcam,
     explicitDemo,
     charId,
@@ -895,6 +900,13 @@ export function App() {
   const obsEncodeFinalBufRef = useRef<number[]>([]);
   const obsEncodeControlBufRef = useRef<number[]>([]);
   const obsLastSentFinalRef = useRef<number[] | null>(null);
+  const obsPhysicsResetSeqRef = useRef<number>(0);
+  // Resets physics here and tells OBS sources that step their own physics to do the same.
+  const resetStagePhysics = useCallback(() => {
+    physicsRef.current.reset();
+    obsPhysicsResetSeqRef.current = Date.now();
+    obsLastSentFinalRef.current = null;
+  }, [physicsRef]);
   const obsLastSentControlRef = useRef<number[] | null>(null);
   const obsLastSentAtRef = useRef<number>(0);
   const obsStateSyncSeqRef = useRef<number>(0);
@@ -1222,7 +1234,7 @@ export function App() {
     setPartStates(clonePartStates(snap.partStates));
     setPhysicsConfig({ ...snap.physicsConfig });
     rangeEditRef.current = null;
-    physicsRef.current.reset();
+    resetStagePhysics();
     pushSharedControl({
       expressionId: snap.activeExpressionId,
       basePartVisibility: extractBaseVisibility(snap.partStates),
@@ -1657,7 +1669,7 @@ export function App() {
           baseManifestRef.current = baseData;
           setManifest(data);
           setPartStates(initialParts);
-          physicsRef.current.reset();
+          resetStagePhysics();
           rangeEditRef.current = null;
           undoStackRef.current = [];
           redoStackRef.current = [];
@@ -2121,6 +2133,10 @@ export function App() {
     let uiSyncAccum = 0;
     let lastDetectedState = false;
     let hadLiveTelemetry = false;
+    let mirrorStepAt = -Infinity;
+    let mirrorResetSeq = 0;
+    let mirrorConfigSource: PhysicsConfig | null = null;
+    let mirrorConfig: PhysicsConfig | null = null;
 
     const stepFrame = (now: number, isBackgroundTick = false) => {
       const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
@@ -2155,9 +2171,37 @@ export function App() {
           explicitDemo: initialQueryRef.current.explicitDemo,
         });
         if (obsTier === 'studio-mirror' && obsRemoteFrameRef.current) {
-          obsWasMirroringRef.current = true;
           const remoteFrame = obsRemoteFrameRef.current;
-          const mirroredFinal = decodeParamValues(remoteFrame.params, obsDecodedFinalRef.current);
+          let mirroredFinal = decodeParamValues(remoteFrame.params, obsDecodedFinalRef.current);
+          if (initialQueryRef.current.obsLocalPhysics) {
+            // Studio's pose already holds blink, breath and its own physics. Recompute only the
+            // physics outputs here, so they advance every OBS frame instead of every Studio frame.
+            const resetSeq = remoteFrame.physicsResetSeq;
+            if (
+              shouldResetMirrorPhysics({
+                wasMirroring: obsWasMirroringRef.current,
+                frameGapMs: now - mirrorStepAt,
+                resetSeq,
+                appliedResetSeq: mirrorResetSeq,
+              })
+            ) {
+              physicsRef.current.reset();
+            }
+            if (Number.isFinite(resetSeq)) mirrorResetSeq = Math.max(mirrorResetSeq, resetSeq as number);
+            mirrorStepAt = now;
+            if (mirrorConfigSource !== physicsConfigRef.current || !mirrorConfig) {
+              mirrorConfigSource = physicsConfigRef.current;
+              mirrorConfig = toMirrorPhysicsConfig(mirrorConfigSource);
+            }
+            mirroredFinal = physicsRef.current.update(
+              dt,
+              mirroredFinal,
+              mirrorConfig,
+              false,
+              remoteFrame.externalForce
+            );
+          }
+          obsWasMirroringRef.current = true;
           liveParamsRef.current = mirroredFinal;
 
           const baseOpts = renderOptionsRef.current;
@@ -2457,6 +2501,10 @@ export function App() {
             ...(encodedControl
               ? { control: encodedControl, allowAutoBlink, lookAtCursor }
               : {}),
+            ...(obsPhysicsResetSeqRef.current > 0
+              ? { physicsResetSeq: obsPhysicsResetSeqRef.current }
+              : {}),
+            ...(externalForce ? { externalForce } : {}),
             ts: Date.now(),
           });
         }
@@ -3043,7 +3091,7 @@ export function App() {
   const handleResetPhysics = useCallback(() => {
     pushHistory(extras.resetPhysics);
     setPhysicsConfig({ ...DEFAULT_PHYSICS_CONFIG });
-    physicsRef.current.reset();
+    resetStagePhysics();
     showToast(extras.toastPhysicsReset, { canUndo: true });
   }, [extras.resetPhysics, extras.toastPhysicsReset, physicsRef, pushHistory, showToast]);
 
@@ -3391,7 +3439,7 @@ export function App() {
       for (const def of defs) delete target[def.id];
       targetExprRef.current = Object.keys(target).length > 0 ? target : null;
     }
-    if (groupId === 'physics') physicsRef.current.reset();
+    if (groupId === 'physics') resetStagePhysics();
     setUiParams((prev) => {
       const next = { ...prev };
       for (const def of defs) next[def.id] = def.defaultValue;
@@ -3405,7 +3453,7 @@ export function App() {
     const def = createDefaultParams();
     manualParamsRef.current = def;
     targetExprRef.current = null;
-    physicsRef.current.reset();
+    resetStagePhysics();
     exprPartOverridesRef.current = {};
     setExprPartOverrides({});
     setActiveExpressionId('default');

@@ -5,6 +5,7 @@ import {
   type ParamId,
   type ParamValues,
   type PhysicsConfig,
+  type PhysicsExternalForce,
 } from './live2d.ts';
 import type { StageCast } from '../stage/cast.ts';
 import type { WornAccessory } from '../accessories/userAccessories.ts';
@@ -17,6 +18,9 @@ export const OBS_FRAME_HEARTBEAT_MS = 300;
 
 /** OBS falls back to direct iPhone / idle if no Studio frame arrives within this window. */
 export const OBS_MIRROR_STALE_MS = 1200;
+
+/** An OBS source that steps its own physics starts from rest after a pause this long between mirrored frames. */
+export const OBS_LOCAL_PHYSICS_GAP_MS = 250;
 
 /** Max size for converting a local `blob:` worn accessory into an inline data URL for OBS. */
 export const MAX_OBS_ACCESSORY_DATA_URL_BYTES = 2 * 1024 * 1024;
@@ -62,6 +66,10 @@ export interface ObsLiveFrame {
   control?: number[];
   allowAutoBlink?: boolean;
   lookAtCursor?: boolean;
+  /** Timestamp of Studio's last physics reset. An OBS source with local physics resets once per new value. */
+  physicsResetSeq?: number;
+  /** Device gravity / shake Studio fed its own physics this frame (gyro mode), for OBS local physics. */
+  externalForce?: PhysicsExternalForce;
   ts: number;
 }
 
@@ -172,6 +180,41 @@ export function resolveObsViewLock(search: string): boolean {
     }
   }
   return false;
+}
+
+/**
+ * `?physics=local` makes an OBS source step hair, cloth and bust physics itself, at its own frame
+ * rate, from the mirrored pose. Face, blink and breath still follow Studio exactly.
+ */
+export function resolveObsLocalPhysics(search: string): boolean {
+  return new URLSearchParams(search).get('physics') === 'local';
+}
+
+/** Breath, glow pulse and blink are already in the mirrored pose, so local physics must not redo them. */
+export function toMirrorPhysicsConfig(config: PhysicsConfig): PhysicsConfig {
+  return { ...config, breathEnabled: false, ledPulse: false, autoBlink: false };
+}
+
+export interface MirrorPhysicsResetInput {
+  /** The previous rendered frame was a mirrored Studio frame. */
+  wasMirroring: boolean;
+  /** Time since the previous mirrored frame was stepped. */
+  frameGapMs: number;
+  /** `physicsResetSeq` of the current frame. */
+  resetSeq: number | undefined;
+  /** Highest `physicsResetSeq` already acted on. */
+  appliedResetSeq: number;
+}
+
+/**
+ * Local physics starts from rest when Studio reset its own, when mirroring starts or resumes, and
+ * after a pause (hidden source, stalled tab): the pose may have jumped, and integrating the jump
+ * would fling the hair.
+ */
+export function shouldResetMirrorPhysics(input: MirrorPhysicsResetInput): boolean {
+  if (!input.wasMirroring) return true;
+  if (!(input.frameGapMs <= OBS_LOCAL_PHYSICS_GAP_MS)) return true;
+  return Number.isFinite(input.resetSeq) && (input.resetSeq as number) > input.appliedResetSeq;
 }
 
 export interface BuildObsUrlInput {
