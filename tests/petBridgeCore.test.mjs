@@ -216,6 +216,11 @@ test('bidirectional forwarding relays tracking commands, telemetry, character ch
   studioWs.emit('message', JSON.stringify({ type: 'tracking:command', action: 'start-webcam' }));
   assert.ok(petWs.sent.some((m) => m.type === 'tracking:command' && m.action === 'start-webcam'));
 
+  const calibrationId = 'test-calibration';
+  studioWs.emit('message', JSON.stringify({ type: 'tracking:command', action: 'calibrate', calibrationId }));
+  assert.equal(petWs.sent.at(-1).calibrationId, calibrationId);
+  assert.ok(!studioWs.sent.some(m => m.calibrationId === calibrationId));
+
   // Pet -> Studio telemetry & dynamic character change
   petWs.emit('message', JSON.stringify({ type: 'pet:character-changed', characterId: 'custom-avatar' }));
   assert.ok(studioWs.sent.some((m) => m.type === 'pet:character-changed' && m.characterId === 'custom-avatar'));
@@ -224,10 +229,12 @@ test('bidirectional forwarding relays tracking commands, telemetry, character ch
     'message',
     JSON.stringify({
       type: 'pet:telemetry',
+      calibrationId,
       telemetry: { active: true, fps: 30, faceDetected: true, confidence: 0.95, headYaw: 5, headPitch: 2, headRoll: 0, jawOpen: 0.2, eyeBlinkL: 0, eyeBlinkR: 0 },
     })
   );
   assert.ok(studioWs.sent.some((m) => m.type === 'pet:telemetry' && m.telemetry.faceDetected === true));
+  assert.equal(studioWs.sent.at(-1).calibrationId, calibrationId);
 
   // POST /api/pet/close broadcasts open: false to studio
   const req = createMockReq('POST', '/api/pet/close', {});

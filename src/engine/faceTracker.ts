@@ -248,6 +248,11 @@ export class WebcamFaceTracker {
   private running = false;
   private sessionSeq = 0;
   private lastVideoTime = -1;
+  private discardedThrough = -1;
+  private pendingCalibration: {
+    after: number;
+    confirm: (telemetry: TrackingTelemetry) => void;
+  } | null = null;
   private lastDetectTimestampMs = -1;
   private lastStepMs = performance.now();
   private frameCounter = 0;
@@ -376,6 +381,7 @@ export class WebcamFaceTracker {
     const stream = this.stream;
     if (!stream || videoEl.srcObject === stream) return;
     this.lastVideoTime = -1;
+    this.discardedThrough = -1;
     videoEl.srcObject = stream;
     try {
       await videoEl.play();
@@ -385,15 +391,31 @@ export class WebcamFaceTracker {
     }
   }
 
-  public stop(): void {
-    this.sessionSeq++;
-    this.running = false;
-    this.lastVideoTime = -1;
+  private clearFrameHistory(): void {
     this.latestLandmarks = [];
     this.lastTelemetry = null;
     this.filters.clear();
     this.smoothed = {};
     this.hasPoseSample = false;
+    this.frameCounter = 0;
+    this.currentFps = 0;
+  }
+
+  /** The video can already be playing while the detector is still loading. */
+  public discardCachedFrame(): void {
+    if (!this.video) return;
+    const time = this.video.currentTime;
+    this.discardedThrough = Math.max(this.lastVideoTime, Number.isFinite(time) ? time : -1);
+    this.clearFrameHistory();
+  }
+
+  public stop(): void {
+    this.sessionSeq++;
+    this.running = false;
+    this.pendingCalibration = null;
+    this.lastVideoTime = -1;
+    this.discardedThrough = -1;
+    this.clearFrameHistory();
     this.lastRawPose.posZ = undefined;
     if (this.posZAutoSeeded) {
       this.calibration.posZ = undefined;
@@ -407,6 +429,16 @@ export class WebcamFaceTracker {
       this.video.srcObject = null;
       this.video = null;
     }
+  }
+
+  /** A hidden pet may have no usable pose until its next camera tick. */
+  public calibrateOnNextPose(confirm: (telemetry: TrackingTelemetry) => void): void {
+    if (!this.running || !this.video) return;
+    const time = this.video.currentTime;
+    this.pendingCalibration = {
+      after: Math.max(this.lastVideoTime, Number.isFinite(time) ? time : -1),
+      confirm,
+    };
   }
 
   public calibrateNeutral(): void {
@@ -429,6 +461,15 @@ export class WebcamFaceTracker {
     config: FaceTrackingConfig,
     options?: { petEyeCompensation?: boolean }
   ): { params: Partial<ParamValues> | null; telemetry: TrackingTelemetry } {
+    if (this.discardedThrough >= 0) {
+      const time = this.video?.currentTime;
+      if (time === undefined || !Number.isFinite(time) || time <= this.discardedThrough ||
+          !this.running || !this.video || !isVideoFrameReady(this.video)) {
+        return { params: null, telemetry: createIdleTelemetry(false, 0) };
+      }
+      this.discardedThrough = -1;
+      this.fpsTimestamp = performance.now();
+    }
     if (!this.running || !this.video || !this.landmarker || !isVideoFrameReady(this.video)) {
       this.lastVideoTime = -1;
       this.latestLandmarks = [];
@@ -541,20 +582,6 @@ export class WebcamFaceTracker {
     const eyeSens = config.eyeSensitivity;
     const mouthSens = config.mouthSensitivity;
 
-    const { yawDeg, pitchDeg, rollDeg } = mapWebcamHeadAngles(
-      { yaw: rawYaw, pitch: rawPitch, roll: rawRoll },
-      this.calibration,
-      headSens,
-      config.mirror
-    );
-    const { posX: bodyPosX, posY: bodyPosY, posZ: bodyPosZ } = mapWebcamBodyPosition(
-      { x: rawPosX, y: rawPosY, z: rawPosZ ?? DEFAULT_WEBCAM_DEPTH_Z },
-      this.calibration,
-      headSens,
-      config.mirror,
-      yawDeg
-    );
-
     // Eyes & Gaze (optional pet-mode downward-gaze anti-squint & centering compensation)
     const blinkL = bs.eyeBlinkLeft ?? 0;
     const blinkR = bs.eyeBlinkRight ?? 0;
@@ -569,7 +596,7 @@ export class WebcamFaceTracker {
     const lookDownR = bs.eyeLookDownRight ?? 0;
     const lookDown = (lookDownL + lookDownR) * 0.5;
 
-    const eyeGaze = computeEyeAndGazeParams({
+    const eyeInput = {
       blinkL,
       blinkR,
       wideL,
@@ -589,7 +616,8 @@ export class WebcamFaceTracker {
       calibrationGazeY: this.calibration.gazeY,
       calibrationBlinkL: this.calibration.blinkL,
       calibrationBlinkR: this.calibration.blinkR,
-    });
+    };
+    let eyeGaze = computeEyeAndGazeParams(eyeInput);
 
     this.lastRawPose = {
       yaw: rawYaw,
@@ -605,6 +633,38 @@ export class WebcamFaceTracker {
       blinkR,
     };
     this.hasPoseSample = true;
+
+    // Apply the baseline before mapping this frame, including the cached result
+    // returned if the camera stalls again immediately after calibration.
+    const pending = this.pendingCalibration;
+    const matrix = result.facialTransformationMatrixes?.[0]?.data;
+    const calibrating = pending && this.lastVideoTime > pending.after &&
+      matrix && matrix.length >= 16 && matrix.every(Number.isFinite);
+    if (calibrating) {
+      this.pendingCalibration = null;
+      this.calibrateNeutral();
+      this.filters.clear();
+      eyeGaze = computeEyeAndGazeParams({
+        ...eyeInput,
+        calibrationGazeX: eyeGaze.rawGazeX,
+        calibrationGazeY: eyeGaze.rawGazeY,
+        calibrationBlinkL: blinkL,
+        calibrationBlinkR: blinkR,
+      });
+    }
+    const { yawDeg, pitchDeg, rollDeg } = mapWebcamHeadAngles(
+      { yaw: rawYaw, pitch: rawPitch, roll: rawRoll },
+      this.calibration,
+      headSens,
+      config.mirror
+    );
+    const { posX: bodyPosX, posY: bodyPosY, posZ: bodyPosZ } = mapWebcamBodyPosition(
+      { x: rawPosX, y: rawPosY, z: rawPosZ ?? DEFAULT_WEBCAM_DEPTH_Z },
+      this.calibration,
+      headSens,
+      config.mirror,
+      yawDeg
+    );
 
     const mappedEyeLOpen = eyeGaze.eyeLOpen;
     const mappedEyeROpen = eyeGaze.eyeROpen;
@@ -725,6 +785,7 @@ export class WebcamFaceTracker {
       eyeBlinkR: clamp(blinkR, 0, 1),
     };
     this.lastTelemetry = telemetry;
+    if (calibrating) pending.confirm(telemetry);
 
     return {
       params: this.smoothed,

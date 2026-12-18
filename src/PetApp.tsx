@@ -41,6 +41,7 @@ import {
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { AgentDriverEngine } from './engine/agentDriver';
 import { PetBridgeSocket } from './bridge/petBridgeClient';
+import { applyPetManualPatch, buildPetExpressionTarget, switchPetCharacterPose } from './bridge/petPlayback';
 import { useI18n } from './i18n/translations';
 
 const DEFAULT_PHYSICS: PhysicsConfig = {
@@ -183,8 +184,14 @@ export function PetApp() {
   clickThroughLockedRef.current = clickThroughLocked;
   const hoveredRef = useRef(false);
   hoveredRef.current = hovered;
-  const visibleRef = useRef(true);
-  visibleRef.current = visible;
+  const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
+  const rendering = mainStateHydrated && visible && !pageHidden;
+  useEffect(() => {
+    const sync = () => setPageHidden(document.hidden);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
   const ctrlPressedRef = useRef(false);
   const hasNativeCtrlPollingRef = useRef(true);
   const ctrlUnlockReadyRef = useRef(false);
@@ -372,12 +379,11 @@ export function PetApp() {
       const prevPack =
         findCharacterPack(characterIdRef.current) ?? getCharacterPack(DEFAULT_CHARACTER_ID);
       const nextPack = findCharacterPack(nextId) ?? getCharacterPack(DEFAULT_CHARACTER_ID);
-      const resetFacialParams = {
-        ...resolveExpressionPreset('default', prevPack)?.params,
-        ...resolveExpressionPreset('default', nextPack)?.params,
-      };
-      Object.assign(manualParamsRef.current, resetFacialParams);
+      manualParamsRef.current = switchPetCharacterPose(
+        manualParamsRef.current, targetParamsRef.current, prevPack, nextPack
+      );
       targetParamsRef.current = null;
+      characterIdRef.current = nextId;
       activeExpressionIdRef.current = 'default';
       exprPartOverridesRef.current = {};
       partStatesRef.current = {};
@@ -530,6 +536,13 @@ export function PetApp() {
     [startPetAudio, startPetWebcam, stopPetAudio, stopPetWebcam, syncEffectivePetParts]
   );
 
+  const calibratePet = useCallback((calibrationId?: string) => {
+    trackerRef.current.calibrateOnNextPose((telemetry) => {
+      showPetToast(t.toastCalibrated);
+      if (calibrationId) socketRef.current?.send({ type: 'pet:telemetry', telemetry, calibrationId });
+    });
+  }, [showPetToast, t.toastCalibrated]);
+
   // Connect to local Vite bridge WebSocket (role=pet)
   useEffect(() => {
     const sock = new PetBridgeSocket(
@@ -540,11 +553,9 @@ export function PetApp() {
         } else if (msg.type === 'frame:params') {
           remoteFrameRef.current = msg.frame;
           if (msg.frame.source === 'manual' && !msg.frame.mouthOnly) {
-            for (const [k, v] of Object.entries(msg.frame.params)) {
-              if (typeof v === 'number') {
-                manualParamsRef.current[k as ParamId] = v;
-              }
-            }
+            manualParamsRef.current = applyPetManualPatch(
+              manualParamsRef.current, targetParamsRef.current, msg.frame.params
+            );
             targetParamsRef.current = null;
           }
         } else if (msg.type === 'tracking:command') {
@@ -557,8 +568,7 @@ export function PetApp() {
               setTrackingMode('cursor');
             }
           } else if (msg.action === 'calibrate') {
-            trackerRef.current.calibrateNeutral();
-            showPetToast(t.toastCalibrated);
+            calibratePet(msg.calibrationId);
           } else if (msg.action === 'start-audio') {
             void startPetAudio();
           } else if (msg.action === 'stop-audio') {
@@ -582,12 +592,13 @@ export function PetApp() {
       sock.dispose();
       socketRef.current = null;
     };
-  }, [applySyncState, showPetToast, startPetAudio, startPetWebcam, stopPetAudio, stopPetWebcam, t.toastCalibrated]);
+  }, [applySyncState, calibratePet, startPetAudio, startPetWebcam, stopPetAudio, stopPetWebcam]);
 
   // Local dev Agent Driver WebSocket bridge (role=pet)
   useEffect(() => {
     const engine = new AgentDriverEngine({
       role: 'pet',
+      schedulePlaybackCheck: window.petAPI?.schedulePlaybackCheck,
       getCanvas: () => canvasRef.current,
       getCapabilities: () => {
         const pack =
@@ -614,7 +625,9 @@ export function PetApp() {
         if (!preset) return;
         activeExpressionIdRef.current = preset.id;
         exprPartOverridesRef.current = {};
-        targetParamsRef.current = { ...manualParamsRef.current, ...preset.params };
+        targetParamsRef.current = buildPetExpressionTarget(
+          manualParamsRef.current, targetParamsRef.current, preset.params
+        );
         syncEffectivePetParts(pack);
       },
       onProps: (propsPatch) => {
@@ -790,8 +803,7 @@ export function PetApp() {
           void startPetWebcam();
         }
       } else if (action.type === 'calibrate') {
-        trackerRef.current.calibrateNeutral();
-        showPetToast(t.toastCalibrated);
+        calibratePet();
       } else if (action.type === 'toggle-audio') {
         if (audioActiveRef.current) {
           stopPetAudio();
@@ -876,11 +888,32 @@ export function PetApp() {
     stopPetWebcam,
     t.petCaptureProtectedToastOff,
     t.petCaptureProtectedToastOn,
-    t.toastCalibrated,
+    calibratePet,
   ]);
 
-  // 60fps independent WebGL2 + Physics + Pet-side MediaPipe Face Tracking loop
+  // Keep Studio's camera status current at low frequency without running physics.
   useEffect(() => {
+    if (rendering || !webcamActive) return;
+    const timer = window.setInterval(() => {
+      if (!trackerRef.current.isRunning()) return;
+      const { telemetry } = trackerRef.current.step(trackingConfigRef.current, { petEyeCompensation: true });
+      socketRef.current?.send({ type: 'pet:telemetry', telemetry });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [rendering, webcamActive]);
+
+  // Chromium can still schedule frames if the tray hid the window before ready-to-show.
+  useEffect(() => {
+    agentDriverRef.current?.setFrameLoopSuspended(!rendering);
+    if (!rendering) {
+      trackerRef.current.discardCachedFrame();
+      return;
+    }
+    // Hidden edits would already have settled had the frame loop kept running.
+    if (targetParamsRef.current) {
+      manualParamsRef.current = targetParamsRef.current;
+      targetParamsRef.current = null;
+    }
     let rafId = 0;
     let lastTime = performance.now();
     let telemetryAccum = 0;
@@ -1028,14 +1061,12 @@ export function PetApp() {
         physicsConfigRef.current,
         allowAutoBlink
       );
-      if (visibleRef.current) {
-        rendererRef.current?.render(finalParams, petRenderOptionsRef.current);
-      }
+      rendererRef.current?.render(finalParams, petRenderOptionsRef.current);
     };
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [rendering]);
 
   // Pointer drag, Ctrl+Left-Click passthrough toggle, right-click menu & wheel zoom
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

@@ -156,6 +156,8 @@ function chooseRecordingMimeType(preferred?: string): string | undefined {
 
 export interface AgentDriverHooks {
   role: AgentClientRole;
+  /** Optional host timer for renderers whose animation frames can be suspended. */
+  schedulePlaybackCheck?: (callback: () => void, delay: number) => () => void;
   getCanvas: () => HTMLCanvasElement | null;
   getCapabilities: () => AgentClientCapabilities;
   onExpression?: (expressionId: string) => void;
@@ -172,6 +174,7 @@ interface QueuedClip {
 }
 
 interface ActiveClip {
+  cancelCompletion?: () => void;
   seq: number;
   requestId: string;
   payload: AgentPerformRequest;
@@ -209,6 +212,8 @@ export class AgentDriverEngine {
   private paused = false;
   private queue: QueuedClip[] = [];
   private active: ActiveClip | null = null;
+  private frameLoopSuspended = false;
+  private firstFrameAfterResume = false;
   private sharedAudioCtx: AudioContext | null = null;
 
   private semanticState: AgentSemanticState = 'idle';
@@ -299,15 +304,52 @@ export class AgentDriverEngine {
     );
   }
 
-  /**
-   * Called once per animation frame right before `physics.update()`.
-   * Mutates `working` in-place with active clip keyframes, lip-sync,
-   * semantic state micro-motion, or smooth post-clip blend-out.
-   */
+  /** Hidden renderers still own their audio, recordings and queue. */
+  public setFrameLoopSuspended(suspended: boolean): void {
+    if (this.frameLoopSuspended === suspended) return;
+    this.frameLoopSuspended = suspended;
+    // No samples ran while hidden. Seed the filters from the current targets
+    // on the first visible frame, then resume normal per-frame smoothing.
+    this.firstFrameAfterResume = !suspended && this.isActive();
+    if (this.active) this.cancelCompletionTimer(this.active);
+    if (suspended) {
+      this.lastAppliedParams = {};
+      this.blendOutParams = null;
+      this.blendOutRemaining = 0;
+      if (this.active) this.scheduleCompletion(this.active);
+    }
+  }
+
+  private cancelCompletionTimer(clip: ActiveClip): void {
+    clip.cancelCompletion?.();
+    clip.cancelCompletion = undefined;
+  }
+
+  private scheduleCompletion(clip: ActiveClip): void {
+    if (!this.frameLoopSuspended || this.active !== clip || clip.audioStarting) return;
+    this.cancelCompletionTimer(clip);
+    const remaining = clip.durationSec * 1000 - (performance.now() - clip.startedAtMs);
+    // Metadata can extend a clip and actual audio can outlast its nominal end.
+    const delay = remaining > 0 ? Math.min(Math.ceil(remaining), 2_147_483_647) : 100;
+    const check = () => {
+      if (this.active !== clip || !this.frameLoopSuspended) return;
+      clip.cancelCompletion = undefined;
+      this.checkCompletion(clip, (performance.now() - clip.startedAtMs) / 1000);
+      if (this.active === clip) this.scheduleCompletion(clip);
+    };
+    if (this.hooks.schedulePlaybackCheck) {
+      clip.cancelCompletion = this.hooks.schedulePlaybackCheck(check, delay);
+    } else {
+      const timer = globalThis.setTimeout(check, delay);
+      clip.cancelCompletion = () => globalThis.clearTimeout(timer);
+    }
+  }
+
   public setPaused(paused: boolean): void {
     const next = Boolean(paused);
     if (this.paused === next) return;
     this.paused = next;
+    this.firstFrameAfterResume = false;
 
     if (!next) {
       // Resume smoothly from the live working pose rather than stale pre-pause params.
@@ -378,13 +420,16 @@ export class AgentDriverEngine {
     return this.paused;
   }
 
+  /** Called once per animation frame right before physics.update(). */
   public sample(working: ParamValues, dt: number): boolean {
     if (this.disposed || this.paused) return false;
     const safeDt = clamp(dt, 0.001, 0.1);
     const now = performance.now();
+    const resumed = this.firstFrameAfterResume;
+    this.firstFrameAfterResume = false;
 
     if (this.active) {
-      this.sampleActiveClip(this.active, working, safeDt, now);
+      this.sampleActiveClip(this.active, working, safeDt, now, resumed);
       return true;
     }
 
@@ -403,7 +448,7 @@ export class AgentDriverEngine {
         if (typeof targetVal !== 'number' || !Number.isFinite(targetVal)) continue;
         const paramId = k as ParamId;
         const prevVal = this.lastAppliedParams[paramId] ?? working[paramId];
-        const nextVal = lerp(prevVal, targetVal, smoothAlpha);
+        const nextVal = resumed ? targetVal : lerp(prevVal, targetVal, smoothAlpha);
         working[paramId] = nextVal;
         this.lastAppliedParams[paramId] = nextVal;
       }
@@ -776,6 +821,7 @@ export class AgentDriverEngine {
         state: speech ? 'speaking' : this.semanticState,
         detail: audioWarning,
       });
+      this.scheduleCompletion(clip);
     } catch (err) {
       if (clip) {
         clip.audioStarting = false;
@@ -1023,7 +1069,9 @@ export class AgentDriverEngine {
     }
   }
 
-  private sampleActiveClip(clip: ActiveClip, working: ParamValues, dt: number, now: number): void {
+  private sampleActiveClip(
+    clip: ActiveClip, working: ParamValues, dt: number, now: number, resumed: boolean
+  ): void {
     const audioPlaying = !clip.audioStarting && isClipAudioStillRunning(clip);
     const elapsedSec = audioPlaying && clip.audioEl
       ? clip.audioEl.currentTime
@@ -1077,7 +1125,7 @@ export class AgentDriverEngine {
         const rms = Math.sqrt(sumSq / clip.analyserBuf.length);
         const energy = clamp((rms - 0.015) * 5.2, 0, 1);
         const rmsAlpha = 1 - Math.exp(-(energy > this.smoothedRms ? 28 : 14) * dt);
-        this.smoothedRms = lerp(this.smoothedRms, energy, rmsAlpha);
+        this.smoothedRms = resumed ? energy : lerp(this.smoothedRms, energy, rmsAlpha);
 
         if (clip.visemeTimeline) {
           // Modulate viseme openness by actual audio envelope so silent pauses close naturally
@@ -1098,7 +1146,7 @@ export class AgentDriverEngine {
         }
       }
 
-      const mAlpha = 1 - Math.exp(-20 * dt);
+      const mAlpha = resumed ? 1 : 1 - Math.exp(-20 * dt);
       this.smoothedMouth.open = lerp(this.smoothedMouth.open, mouthTarget.open, mAlpha);
       this.smoothedMouth.form = lerp(this.smoothedMouth.form, mouthTarget.form, mAlpha);
       this.smoothedMouth.funnel = lerp(this.smoothedMouth.funnel, mouthTarget.funnel, mAlpha);
@@ -1126,7 +1174,10 @@ export class AgentDriverEngine {
 
     this.lastAppliedParams = frameApplied;
 
-    // 4. Completion check
+    this.checkCompletion(clip, elapsedSec);
+  }
+
+  private checkCompletion(clip: ActiveClip, elapsedSec: number): void {
     if (clip.audioEl && !clip.audioStarting && (clip.audioEl.error || clip.audioEl.ended)) {
       clip.audioEnded = true;
     }
@@ -1209,6 +1260,7 @@ export class AgentDriverEngine {
   }
 
   private teardownClipResources(clip: ActiveClip, uploadRecording: boolean): void {
+    this.cancelCompletionTimer(clip);
     this.teardownAudioOnly(clip);
 
     const recorder = clip.recorder;

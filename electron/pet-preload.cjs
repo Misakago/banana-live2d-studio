@@ -1,6 +1,7 @@
 'use strict';
 
 const { contextBridge, ipcRenderer } = require('electron');
+let playbackSeq = 0;
 
 function subscribe(channel, callback) {
   const handler = (_event, payload) => callback(payload);
@@ -11,6 +12,19 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('petAPI', {
+  schedulePlaybackCheck(callback, delay) {
+    const id = ++playbackSeq;
+    const unsubscribe = subscribe('pet:playback-due', (due) => {
+      if (due !== id) return;
+      unsubscribe();
+      callback();
+    });
+    ipcRenderer.send('pet:playback-deadline', id, delay);
+    return () => {
+      unsubscribe();
+      if (id === playbackSeq) ipcRenderer.send('pet:playback-deadline', id, null);
+    };
+  },
   setMousePassthrough(passthrough, ctrlUnlockArmed) {
     ipcRenderer.send('pet:set-passthrough', Boolean(passthrough), Boolean(ctrlUnlockArmed));
   },

@@ -1,4 +1,18 @@
-// Pure interaction, keyboard, initial-load, and video-export lifecycle helpers for SarCardStage.
+// Interaction, keyboard, initial-load, and video-export lifecycle helpers for SarCardStage.
+
+/** Only pause controls behind SAR once the dialog blocks interaction. */
+export function mountSarDialog(
+  dialog: HTMLDialogElement,
+  onModalChange: (open: boolean) => void
+): () => void {
+  dialog.showModal();
+  dialog.focus({ preventScroll: true });
+  onModalChange(true);
+  return () => {
+    dialog.close();
+    onModalChange(false);
+  };
+}
 
 export interface SarPointerState {
   hovering: boolean;

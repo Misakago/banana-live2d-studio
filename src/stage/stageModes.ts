@@ -62,7 +62,7 @@ export interface MainLoopPolicy {
   renderMainStage: boolean;
   /** Forward the stepped frame to the floating Mini Stage PiP renderer. */
   renderMiniStage: boolean;
-  /** Run the periodic React UI parameter and telemetry sync (`setUiParams` / `setTelemetry`). */
+  /** Run the periodic live UI parameter and telemetry sync (`liveParamStore.syncLive` / `setTelemetry`). */
   syncUiState: boolean;
 }
 
@@ -218,12 +218,12 @@ export function shouldPauseStudioAgentDriver(input: {
  * Decides what the main Studio `requestAnimationFrame` loop should execute on a given tick.
  *
  * In OBS Browser Source mode (`isObsMode`):
- * - The main WebGL2 stage always renders regardless of Studio overlay flags, while ~15Hz React
- *   `setUiParams` / `setTelemetry` commits are disabled (`syncUiState: false`) because Studio
+ * - The main WebGL2 stage always renders regardless of Studio overlay flags, while ~15Hz UI
+ *   `liveParamStore.syncLive` / `setTelemetry` updates are disabled (`syncUiState: false`) because Studio
  *   UI chrome is unmounted in OBS mode.
  *
  * When the full-screen SAR Card modal covers Studio (`sarCardOpen && !isObsMode`):
- * - Hidden main-stage rendering and ~15Hz React `setUiParams` updates are always paused so
+ * - Hidden main-stage rendering and ~15Hz `liveParamStore.syncLive` updates are always paused so
  *   `SarCardStage` and `SarLibraryPanel` do not re-render behind the modal.
  * - If neither Mini Stage PiP nor an active OBS mirror stream needs frames, the entire frame
  *   step is skipped early.
