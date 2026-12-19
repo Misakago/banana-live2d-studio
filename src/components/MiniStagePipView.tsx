@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { CharacterRenderConfig } from '../characters/types';
 import type { ParamValues, RenderOptions, RigManifest } from '../types/live2d';
-import { Live2DWebGLRenderer } from '../engine/webglRenderer';
+import { Live2DWebGLRenderer } from 'banana-live2d-player';
 import {
   clampMiniStagePan,
   clampMiniStageZoom,

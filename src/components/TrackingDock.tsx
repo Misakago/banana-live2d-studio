@@ -41,7 +41,7 @@ import type {
 import { resolvePropLabel, resolveTransformLabel } from '../characters/registry';
 import { formatExpressionLabel, listExpressionPresets } from '../characters/expressions';
 import { useStudioExtras } from './studioI18nExtras';
-import { isDockSourceTelemetryActive } from '../engine/trackingSourceState';
+import { isDockSourceTelemetryActive } from 'banana-live2d-player/tracking';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 
 interface TrackingDockProps {

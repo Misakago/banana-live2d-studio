@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRigManifest } from '../src/characters/parseRig.ts';
+import { parseRigManifest } from 'banana-live2d-player';
 import { buildRigLoadSources, loadCharacterRigWithFallback } from '../src/characters/remoteRigLoader.ts';
 import { parseRemoteCharacterPack } from '../src/packages/githubPackageRepo.ts';
 import { parseGitHubRepoSpec } from '../src/accessories/githubAccessoryRepo.ts';

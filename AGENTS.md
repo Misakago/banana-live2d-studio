@@ -3,7 +3,7 @@
 Workflow, PR issue-linking, and asset guidelines live in `.github/CONTRIBUTING.md`.
 
 ## Architecture & Packaging
-- **Zero Cubism SDK**: keep `src/engine/webglRenderer.ts` and `src/engine/physics.ts` self-contained WebGL2/TypeScript with no character-specific branches.
+- **Zero Cubism SDK**: WebGL2 rendering, spring-pendulum physics, rig parsing, lip-sync, and tracking are provided by `banana-live2d-player` (self-contained WebGL2/TypeScript with no character-specific branches).
 - **Keep `.webp` valid**: `src/characters/parseRig.ts` supports both `.png` and `.webp` textures; never ban `.webp` in scripts or tests.
 - **Sync all 5 locales**: update `zh-CN`, `zh-TW`, `en`, `ja`, and `ko` together for UI copy in `src/i18n/`.
 - **Source-ZIP self-containment** (`config/sourceArchive.ts` excludes `config/*.json`, `public/characters/`, and non-default `src/characters/*/pack.json`):

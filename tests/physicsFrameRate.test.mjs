@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Live2DPhysicsEngine } from '../src/engine/physics.ts';
+import { Live2DPhysicsEngine } from 'banana-live2d-player';
 import { createDefaultParams } from '../src/types/live2d.ts';
 
 // App defaults, with the stochastic and time-driven extras (blink, breath, LED) off.

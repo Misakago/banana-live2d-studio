@@ -2,7 +2,7 @@
 // a workshop face can swap in its own background, frame, static character and plate text.
 // Design space: a 1000x1400 card artwork. Card space: the card rectangle 88,110 824x1174.
 // Character texture: the design plus a margin (PX, PY) so the swinging arm never meets its border.
-import type { Live2DWebGLRenderer } from '../engine/webglRenderer';
+import type { Live2DWebGLRenderer } from 'banana-live2d-player';
 import { createDefaultParams, type ParamValues, type RenderOptions, type RigManifest } from '../types/live2d.ts';
 import type { SarFit } from './sarPresets';
 

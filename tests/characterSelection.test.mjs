@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'vite';
+import { Live2DWebGLRenderer } from 'banana-live2d-player';
 import { resolveCharacterSelection } from '../src/characters/selection.ts';
 
 test('an initial load can retry without offering a nonexistent previous character', () => {
@@ -29,13 +29,6 @@ test('a replacement becomes active only after it loads, including after retry', 
 });
 
 test('late textures cannot activate a cancelled rig, even before another load starts', async (t) => {
-  const vite = await createServer({
-    configFile: false,
-    server: { middlewareMode: true, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-  t.after(() => vite.close());
-  const { Live2DWebGLRenderer } = await vite.ssrLoadModule('/src/engine/webglRenderer.ts');
   const renderer = Object.create(Live2DWebGLRenderer.prototype);
   const installed = [];
   renderer.loadVersion = 0;

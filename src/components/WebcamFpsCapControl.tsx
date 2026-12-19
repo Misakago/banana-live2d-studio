@@ -1,5 +1,5 @@
 import type { WebcamFpsLimit } from '../types/live2d';
-import { WEBCAM_FPS_LIMIT_OPTIONS } from '../engine/webcamFramePacing';
+import { WEBCAM_FPS_LIMIT_OPTIONS } from 'banana-live2d-player/tracking';
 import { useI18n } from '../i18n/translations';
 
 interface WebcamFpsCapControlProps {

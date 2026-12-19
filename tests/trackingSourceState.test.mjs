@@ -19,7 +19,7 @@ import {
   shouldResetTelemetryOnModeChange,
   shouldRestorePrivacyOnModeChange,
   writePrivacyWarnDismissed,
-} from '../src/engine/trackingSourceState.ts';
+} from 'banana-live2d-player/tracking';
 
 test('resolveEffectiveTrackingSource forces webcam on non-OBS mobile while preserving OBS and desktop', () => {
   assert.equal(

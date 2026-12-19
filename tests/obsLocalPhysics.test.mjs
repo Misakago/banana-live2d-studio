@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { Live2DPhysicsEngine } from '../src/engine/physics.ts';
+import { Live2DPhysicsEngine } from 'banana-live2d-player';
 import { createDefaultParams } from '../src/types/live2d.ts';
 import {
   OBS_LOCAL_PHYSICS_GAP_MS,

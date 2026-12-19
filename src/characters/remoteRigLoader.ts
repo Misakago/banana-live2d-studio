@@ -1,11 +1,10 @@
 import { parseGitHubRepoSpec } from '../accessories/githubAccessoryRepo.ts';
 import { PACKAGE_LIMITS } from '../packages/packageProtocol.ts';
-import {
-  parseRigManifest,
-  type ParseRigOptions,
-  type RemoteRigRebindConfig,
-} from './parseRig.ts';
+import { parseRigManifest } from 'banana-live2d-player';
 import type { CharacterPack, ParsedRigManifest } from './types.ts';
+
+export type ParseRigOptions = NonNullable<Parameters<typeof parseRigManifest>[2]>;
+export type RemoteRigRebindConfig = NonNullable<ParseRigOptions['rebindSameRepoFloatingUrls']>;
 
 export interface RigLoadAttemptSource {
   readonly rigUrl: string;

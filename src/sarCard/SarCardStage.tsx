@@ -5,8 +5,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { CardGuide } from '../components/CardGuide';
 import { createPortal } from 'react-dom';
 import { Library, Maximize2, Minimize2, Pause, Play, RotateCcw, Save, Video, X } from 'lucide-react';
-import { Live2DWebGLRenderer } from '../engine/webglRenderer';
-import { parseRigManifest } from '../characters/parseRig';
+import { Live2DWebGLRenderer, parseRigManifest } from 'banana-live2d-player';
 import { DEFAULT_CHARACTER_ID, findCharacterPack } from '../characters/registry';
 import { useI18n } from '../i18n/translations';
 import { createSarRenderer, type SarPalette, type SarRenderer } from './sarRenderer';

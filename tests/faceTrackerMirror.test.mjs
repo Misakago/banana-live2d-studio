@@ -1,22 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  IPhoneVtsTracker,
   WebcamFaceTracker,
+  computeArkitMouthCheekParams,
+  hasNonZeroEyeVector,
+  mapIphoneBodyPosition,
+  mapIphoneEyeGaze,
+  mapIphoneHeadAngles,
   mapWebcamBodyPosition,
   mapWebcamHeadAngles,
   matrixToEulerDeg,
   matrixToTranslation,
-} from '../src/engine/faceTracker.ts';
-import {
-  IPhoneVtsTracker,
-  hasNonZeroEyeVector,
-  mapIphoneEyeGaze,
-  mapIphoneBodyPosition,
-  mapIphoneHeadAngles,
   wrapAngleDeltaDeg,
-} from '../src/engine/iphoneTracker.ts';
-import { computeArkitMouthCheekParams } from '../src/engine/arkitMouthCheek.ts';
-import { resolveSideEyeGaze } from '../src/engine/eyeGazeConfig.ts';
+} from 'banana-live2d-player/tracking';
 import { mirrorParams } from '../src/stage/castCore.ts';
 import { createDefaultParams, createDefaultTrackingConfig } from '../src/types/live2d.ts';
 
@@ -761,8 +758,8 @@ test('mapIphoneEyeGaze maps TrueDepth EyeLeft/EyeRight across mirror modes, conv
     assert.ok(Math.abs(conv.gazeX) < 1e-6);
     assert.ok(conv.diffX <= -0.49 && conv.diffX >= -0.5, `expected cross-eye diffX ≈ -0.5, got ${conv.diffX}`);
     // Screen-right eye (_L) moves screen-left (<0), screen-left eye (_R) moves screen-right (>0)
-    assert.ok(resolveSideEyeGaze(conv.gazeX, conv.diffX, true) < -0.45);
-    assert.ok(resolveSideEyeGaze(conv.gazeX, conv.diffX, false) > 0.45);
+    assert.ok(conv.gazeX + conv.diffX < -0.45);
+    assert.ok(conv.gazeX - conv.diffX > 0.45);
   }
 
   // Outward wall-eye divergence and vertical asymmetry are clamped to natural anime limits

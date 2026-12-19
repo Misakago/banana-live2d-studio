@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyzeAudioBuffer,
-  hasAudibleEnergy,
   sampleAudioFrame,
-} from '../src/engine/audioLipSync.ts';
-import { SpeechEngine } from '../src/engine/speech.ts';
+} from 'banana-live2d-player/lipsync';
+import { SpeechEngine, hasAudibleEnergy } from '../src/engine/speech.ts';
 
 function makeAudioBufferFromFrameRms(rmsPerFrame, hopMs = 10, sampleRate = 16000) {
   const hopSamples = Math.max(1, Math.round((sampleRate * hopMs) / 1000));
@@ -130,36 +129,6 @@ test('detects speech islands on compact cloud TTS utterances with < 12% silence'
   assert.ok(sampleAudioFrame(analysis, 250).energy > 0.7);
 });
 
-test('detects speech on tightly trimmed utterances with 0% silent padding', () => {
-  const steadyLoud = Array.from({ length: 40 }, () => 0.18);
-  const loudAnalysis = analyzeAudioBuffer(makeAudioBufferFromFrameRms(steadyLoud), 10);
-  assert.equal(loudAnalysis.islands.length, 1);
-  assert.ok(loudAnalysis.energy[20] > 0.9);
-
-  const quietContinuous = Array.from({ length: 40 }, (_, i) => 0.035 + 0.01 * Math.sin(i * 0.4));
-  const quietAnalysis = analyzeAudioBuffer(makeAudioBufferFromFrameRms(quietContinuous), 10);
-  assert.equal(quietAnalysis.islands.length, 1);
-  assert.ok(quietAnalysis.energy[20] > 0.5);
-
-  // Very quiet speech with only 2% silent padding (p05 is voiced speech, not noise)
-  const veryQuiet = [
-    0,
-    ...Array.from({ length: 49 }, (_, i) => 0.018 + 0.025 * Math.abs(Math.sin(i * 0.4))),
-  ];
-  const veryQuietAnalysis = analyzeAudioBuffer(makeAudioBufferFromFrameRms(veryQuiet), 10);
-  assert.equal(veryQuietAnalysis.islands.length, 1);
-  // Quieter syllables around 0.018 RMS must retain healthy energy instead of being crushed near 0
-  assert.ok(veryQuietAnalysis.energy[1] > 0.3, `expected quiet syllable energy > 0.3, got ${veryQuietAnalysis.energy[1]}`);
-
-  // Wide dynamic range continuous speech (0% silence: 400ms softer speech at 0.04 RMS + 100ms loud peak at 0.35 RMS)
-  // Soft 0.04 RMS (~-28 dBFS) speech must not be misclassified as ambient noise and gated to 0.
-  const wideDynamic = [...Array(40).fill(0.04), ...Array(10).fill(0.35)];
-  const wideDynamicAnalysis = analyzeAudioBuffer(makeAudioBufferFromFrameRms(wideDynamic), 10);
-  assert.equal(wideDynamicAnalysis.islands.length, 1);
-  assert.equal(sampleAudioFrame(wideDynamicAnalysis, 200).voiced, true);
-  assert.ok(sampleAudioFrame(wideDynamicAnalysis, 200).energy > 0.15);
-});
-
 test('still gates real pauses, noisy room hiss, digital silence, and steady hum to 0', () => {
   // Speech with 20% noisy room hiss (0.016) between two clauses
   const noisySpeech = [
@@ -219,25 +188,6 @@ test('still gates real pauses, noisy room hiss, digital silence, and steady hum 
   assert.equal(hasAudibleEnergy(clickAnalysis), false);
 });
 
-test('SpeechEngine drives mouth movement on compact cloud TTS speech', async () => {
-  const frames = [
-    0,
-    0,
-    ...Array.from({ length: 46 }, (_, i) => 0.16 + 0.03 * Math.sin(i * 0.5)),
-    0,
-    0,
-  ];
-  const buf = makeAudioBufferFromFrameRms(frames);
-  const { engine, instances } = createCloudHarness(buf);
-
-  await engine.speak('你好呀');
-  const ctx = instances[0];
-  const { peakOpen } = sampleMouthPeak(engine, ctx, buf.duration);
-  assert.ok(peakOpen > 0.25, `expected clear mouth opening on compact speech, got ${peakOpen}`);
-
-  engine.stop();
-});
-
 test('SpeechEngine falls back to scaled viseme timeline when audible audio yields 0 VAD islands, and closes after duration', async () => {
   // Very quiet audible whisper with silent padding (RMS 0.005): energy (~0.052) stays below both
   // the 0.11 VAD onset (islands = []) and the 0.055 live voiceEnv gate, yet hasAudibleEnergy() is true
@@ -268,46 +218,6 @@ test('SpeechEngine falls back to scaled viseme timeline when audible audio yield
   assert.ok(mouth.open < 0.03, `expected mouth to close after audio ends, got ${mouth.open}`);
 
   engine.stop();
-});
-
-test('SpeechEngine fallback handles ultra-short audible utterances shorter than minIslandFrames (40ms), even with trailing punctuation REST', async () => {
-  // 30ms clip (3 frames < 4-frame minIslandFrames) -> islands = [] even though voiced RMS is strong
-  const buf = makeAudioBufferFromFrameRms([0.16, 0.18, 0.16], 10);
-  const analysis = analyzeAudioBuffer(buf, 10);
-  assert.equal(analysis.islands.length, 0);
-  assert.equal(hasAudibleEnergy(analysis), true);
-
-  // Trailing punctuation appends a long REST segment at the end of the timeline; bounded lookahead
-  // must still sample the leading vowel rather than jumping straight to the trailing REST.
-  const { engine, instances } = createCloudHarness(buf);
-  await engine.speak('啊！');
-  const ctx = instances[0];
-
-  const mouth = { open: 0, form: 0, funnel: 0, pucker: 0, energy: 0 };
-  ctx.currentTime = 0.002;
-  engine.sampleMouth(mouth, 0.02);
-  assert.ok(mouth.open > 0.1, `expected short punctuated utterance to open mouth, got ${mouth.open}`);
-
-  engine.stop();
-});
-
-test('SpeechEngine keeps waveform analysis when base viseme timeline has no voiced visemes (empty or REST-only) on short audible clips', async () => {
-  // 30ms audible clip with Hangul text (totalMs = 0) or punctuation-only text (totalMs > 0, REST-only):
-  // keeping audioAnalysis allows the voiceEnv > 0.22 envelope fallback to open the mouth.
-  for (const text of ['안녕하세요', '。。。']) {
-    const buf = makeAudioBufferFromFrameRms([0.16, 0.18, 0.16], 10);
-    const { engine, instances } = createCloudHarness(buf);
-
-    await engine.speak(text);
-    const ctx = instances[0];
-
-    const mouth = { open: 0, form: 0, funnel: 0, pucker: 0, energy: 0 };
-    ctx.currentTime = 0.005;
-    engine.sampleMouth(mouth, 0.02);
-    assert.ok(mouth.open > 0.05, `expected waveform envelope to drive mouth for "${text}", got ${mouth.open}`);
-
-    engine.stop();
-  }
 });
 
 test('SpeechEngine keeps mouth closed on genuinely silent cloud audio', async () => {

@@ -73,18 +73,13 @@ import {
   shouldShowMiniStageButton,
   syncMiniStageTheme,
 } from './bridge/miniStagePip';
-import { Live2DPhysicsEngine } from './engine/physics';
-import { Live2DWebGLRenderer } from './engine/webglRenderer';
+import { Live2DPhysicsEngine, Live2DWebGLRenderer } from 'banana-live2d-player';
+import { AudioLipSyncAnalyzer } from 'banana-live2d-player/lipsync';
 import {
-  applyCursorGazeParams,
-  computeCursorGazeTargets,
-  stepCursorGaze,
-} from './engine/cursorGaze';
-import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
-import { createWebcamFramePacer, shouldPaceWebcamFrame } from './engine/webcamFramePacing';
-import { DeviceGyroTracker } from './engine/gyroTracker';
-import { IPhoneVtsTracker } from './engine/iphoneTracker';
-import {
+  DeviceGyroTracker,
+  IPhoneVtsTracker,
+  WebcamFaceTracker,
+  createWebcamFramePacer,
   evaluateIphoneStatusAutoMode,
   planTrackingSourceSwitch,
   readPrivacyWarnDismissed,
@@ -92,11 +87,17 @@ import {
   resolveInitialTrackingSource,
   resolveWebcamUiActive,
   restorePrivacyModeConfig,
+  shouldPaceWebcamFrame,
   shouldPromptBeforeDisablingPrivacy,
   shouldResetTelemetryOnModeChange,
   shouldRestorePrivacyOnModeChange,
   writePrivacyWarnDismissed,
-} from './engine/trackingSourceState';
+} from 'banana-live2d-player/tracking';
+import {
+  applyCursorGazeParams,
+  computeCursorGazeTargets,
+  stepCursorGaze,
+} from './engine/cursorGaze';
 import { getSpeechEngine, type MouthShape } from './engine/speech';
 import { AgentDriverEngine } from './engine/agentDriver';
 import { fitLookToRig, MAX_LOOK_BYTES, parsePreset, serializePreset } from './engine/lookPresetIo';
@@ -286,7 +287,7 @@ const INITIAL_IPHONE_STATUS: IPhoneBridgeStatus = {
 
 const EMPTY_CAPABILITIES: RigCapabilities = {
   ledGlow: false,
-  tail: false,
+  whaleTail: false,
   headFins: false,
   catEars: false,
   starryEyes: false,
@@ -1610,6 +1611,8 @@ export function App() {
         if (!loaded || controller.signal.aborted || !rendererRef.current) return;
 
         const { baseData, manifest: data } = loaded;
+        physicsRef.current.setChains(data.physics, data.physicsFps);
+        physicsRef.current.setHairTuning(pack.render.hairPhysics);
         const wearable = resolvedWearable ?? [];
         const initialParts: Record<string, { visible: boolean; opacity: number }> = {};
         const initialDefaults: Record<string, boolean> = {};
@@ -2312,10 +2315,21 @@ export function App() {
 
       if (mode === 'cursor') {
         const ptr = pointerClientRef.current;
+        const facePt = ptr.active ? (rendererRef.current?.faceClientPoint() ?? null) : null;
+        const stageRect = facePt ? canvasRef.current?.getBoundingClientRect() : null;
+        const eyeAnchor =
+          facePt && stageRect
+            ? {
+                x: facePt.x,
+                y: facePt.y,
+                radiusX: Math.max(120, stageRect.width * 0.45),
+                radiusY: Math.max(120, stageRect.height * 0.45),
+              }
+            : null;
         const targets = computeCursorGazeTargets({
           cursorTarget: cursorTargetRef.current,
           pointerClient: ptr.active ? { x: ptr.x, y: ptr.y } : null,
-          eyeAnchor: ptr.active ? (rendererRef.current?.getEyeGazeAnchor() ?? null) : null,
+          eyeAnchor,
           eyesOnly: cursorEyesOnlyRef.current,
         });
         stepCursorGaze(cursorEyeSmoothRef.current, cursorSmoothRef.current, targets, dt);
@@ -2395,11 +2409,7 @@ export function App() {
       }
 
       if (audioActiveRef.current) {
-        const lip = audioRef.current.getMouthOpen({
-          dtSec: dt,
-          smoothing: trackingConfigRef.current.smoothing,
-          sensitivity: trackingConfigRef.current.mouthSensitivity,
-        });
+        const lip = Math.min(1, audioRef.current.getMouthOpen() * trackingConfigRef.current.mouthSensitivity);
         if (lip > 0.001) {
           working.ParamMouthOpenY = Math.max(working.ParamMouthOpenY, lip);
         }
@@ -4000,7 +4010,8 @@ export function App() {
             );
           }
         },
-        onControl: (ctrl) => {
+        onControl: (rawCtrl) => {
+          const ctrl = rawCtrl as SharedStudioControl;
           syncedControlRef.current = ctrl;
           if (!isObsMode || obsStudioConnectedRef.current) return;
           const syncedPack = findCharacterPack(ctrl.characterId);

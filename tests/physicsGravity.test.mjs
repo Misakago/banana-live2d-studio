@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Live2DPhysicsEngine } from '../src/engine/physics.ts';
-import { mapGyroTiltToLive2DParams } from '../src/engine/gyroTracker.ts';
+import { Live2DPhysicsEngine } from 'banana-live2d-player';
+import { mapGyroTiltToLive2DParams } from 'banana-live2d-player/tracking';
 import { createDefaultParams } from '../src/types/live2d.ts';
 
 const TEST_PHYSICS_CONFIG = {

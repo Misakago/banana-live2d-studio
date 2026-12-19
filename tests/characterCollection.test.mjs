@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { PNG } from 'pngjs';
-import { parseRigManifest } from '../src/characters/parseRig.ts';
+import { parseRigManifest } from 'banana-live2d-player';
 
 const packs = new URL('../src/characters/', import.meta.url);
 const assets = new URL('../public/characters/', import.meta.url);

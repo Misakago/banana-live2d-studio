@@ -20,7 +20,9 @@ import {
 } from './characters/registry';
 import { listExpressionPresets, resolveExpressionPreset } from './characters/expressions';
 import { composePartStates, resolveEffectivePartVisibility } from './characters/partVisibility';
-import { parseRigManifest } from './characters/parseRig';
+import { Live2DPhysicsEngine, Live2DWebGLRenderer, parseRigManifest } from 'banana-live2d-player';
+import { AudioLipSyncAnalyzer } from 'banana-live2d-player/lipsync';
+import { WebcamFaceTracker } from 'banana-live2d-player/tracking';
 import type { CharacterPack } from './characters/types';
 import {
   shouldSuppressPetContextMenu,
@@ -31,14 +33,11 @@ import {
   type PetPartStateMap,
   type PetSyncState,
 } from './types/petBridge';
-import { Live2DPhysicsEngine } from './engine/physics';
-import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import {
   applyCursorGazeParams,
   computeCursorGazeTargets,
   stepCursorGaze,
 } from './engine/cursorGaze';
-import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { AgentDriverEngine } from './engine/agentDriver';
 import { PetBridgeSocket } from './bridge/petBridgeClient';
 import { useI18n } from './i18n/translations';
@@ -432,6 +431,8 @@ export function PetApp() {
         }
         rigDefaultsRef.current = defaults;
         rigOpacitiesRef.current = opacities;
+        physicsRef.current.setChains(data.physics, data.physicsFps);
+        physicsRef.current.setHairTuning(pack.render.hairPhysics);
         physicsRef.current.reset();
         if (rendererRef.current) {
           await rendererRef.current.loadRig(data, pack.render);
@@ -969,11 +970,7 @@ export function PetApp() {
 
       // 3. Pet-side microphone audio lip-sync
       if (audioActiveRef.current) {
-        const lip = audioRef.current.getMouthOpen({
-          dtSec: dt,
-          smoothing: trackingConfigRef.current.smoothing,
-          sensitivity: trackingConfigRef.current.mouthSensitivity,
-        });
+        const lip = Math.min(1, audioRef.current.getMouthOpen() * trackingConfigRef.current.mouthSensitivity);
         if (lip > 0.001) {
           working.ParamMouthOpenY = Math.max(working.ParamMouthOpenY, lip);
         }

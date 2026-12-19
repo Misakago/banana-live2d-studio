@@ -1,11 +1,26 @@
+import type {
+  CharacterId,
+  CharacterRenderConfig,
+  EyeGazeConfig,
+  HeadTurnConfig,
+  RigBustConfig,
+  RigCapabilities,
+  RigManifest as ParsedRigManifest,
+} from 'banana-live2d-player';
 import type { Creator } from './creator';
-import type { ExpressionPreset, Live2DPartMeta } from '../types/live2d';
-import type { RigHead9AxisConfig } from '../engine/head9Axis';
+import type { ExpressionPreset } from '../types/live2d';
 
-declare const CHARACTER_ID_BRAND: unique symbol;
+export type {
+  CharacterId,
+  CharacterRenderConfig,
+  EyeGazeConfig,
+  HeadTurnConfig,
+  ParsedRigManifest,
+  RigBustConfig,
+  RigCapabilities,
+};
 
-/** Branded character identifier created exclusively by the pack registry boundary. */
-export type CharacterId = string & { readonly [CHARACTER_ID_BRAND]: true };
+export type RigHead9AxisConfig = HeadTurnConfig;
 
 export type PackLocale = 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko';
 
@@ -15,45 +30,6 @@ export interface CharacterPackCopy {
   tagline: string;
   featureHint: string;
   keywords: string;
-}
-
-export interface EyeGazeConfig {
-  irisX: number;
-  irisUpY: number;
-  irisDownY: number;
-  pupilX: number;
-  pupilUpY: number;
-  pupilDownY: number;
-  highlightMainX: number;
-  highlightMainY: number;
-  highlightSubX: number;
-  highlightSubY: number;
-}
-
-export interface CharacterRenderConfig {
-  bangsShadow: {
-    alpha: number;
-    offsetY: number;
-  };
-  eyeGaze?: EyeGazeConfig;
-  /**
-   * Canvas y (0-1, like the rig's neckPivot) of the collar's top edge under the chin, for a
-   * rig whose neck pivot sits inside a high collar. The neck bends only above it; the
-   * collar below moves with the body.
-   */
-  collarTop?: number;
-  /**
-   * Upper lashes ride the eye white's closing lid and thin out, so the shut eye is the lash
-   * itself; the closed-eye layer is then only used for smile-closed eyes. Lower lashes ride
-   * the white's bottom edge the same way, so none of the face shows under a narrowed eye.
-   */
-  lashBend?: boolean;
-  /**
-   * Mouth outlines keep their drawn width as the mouth stretches: the open mouth's layers and
-   * the rounded mouth get a vertex every pixel, and those near the outline keep their rest
-   * distance to it, so A, I, E, O and U all show the same line.
-   */
-  mouthLine?: boolean;
 }
 
 export interface CharacterAvatarConfig {
@@ -134,59 +110,3 @@ export interface CharacterPack {
   };
   readonly remoteSource?: CharacterRemoteSource;
 }
-
-/** Capabilities derived purely from a loaded rig's parts — never hardcoded per character. */
-export interface RigCapabilities {
-  readonly ledGlow: boolean;
-  readonly tail: boolean;
-  readonly headFins: boolean;
-  readonly catEars: boolean;
-  readonly starryEyes: boolean;
-  /** Torso layers carry a chest region that the local bust mesh-deform field can drive. */
-  readonly bust: boolean;
-  /** Rig declares opt-in 9-axis head data (3x3 Bezier grids, angleOpacity, or zShiftByAngleX). */
-  readonly head9Axis: boolean;
-}
-
-/**
- * Resolved bust (chest) region in canvas pixels for the local mesh-deformation field.
- * `left` / `right` follow the character's own sides (same convention as eyeLCenter / eyeRCenter).
- */
-export interface RigBustConfig {
-  readonly left: readonly [number, number];
-  readonly right: readonly [number, number];
-  /** Elliptical influence radius [rx, ry] in pixels; the field falls to exactly zero at the rim. */
-  readonly radius: readonly [number, number];
-  /** Per-rig motion multiplier (flat chest ≈ 0.4, full ≈ 1.0). */
-  readonly amount: number;
-  /** True when the rig author placed the anchors; false when estimated from face landmarks. */
-  readonly explicit: boolean;
-}
-
-/** Normalized schema-2 RigManifest with guaranteed pixel-space anchors and part pivots. */
-export interface ParsedRigManifest {
-  readonly faceTurn?: {
-    readonly chinHeight: number;
-    readonly neckJoin?: readonly [number, number];
-  };
-  readonly schema: 2;
-  readonly packId: CharacterId;
-  readonly contentHash: string;
-  readonly modelName: string;
-  readonly version: string;
-  readonly canvasWidth: number;
-  readonly canvasHeight: number;
-  readonly headPivot: readonly [number, number];
-  readonly neckPivot: readonly [number, number];
-  readonly eyeLCenter: readonly [number, number];
-  readonly eyeRCenter: readonly [number, number];
-  readonly mouthCenter: readonly [number, number];
-  /** 原画唇线在画布上的顺时针角度。启用后，口型和眼睑沿角色自身的坐标轴开合。 */
-  readonly expressionAxes?: { readonly openMouth: number; readonly closedMouth: number };
-  readonly parts: Live2DPartMeta[];
-  readonly bust: RigBustConfig | null;
-  readonly head9Axis: RigHead9AxisConfig | null;
-  readonly capabilities: RigCapabilities;
-}
-
-export type { RigHead9AxisConfig } from '../engine/head9Axis';

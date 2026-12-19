@@ -1,7 +1,6 @@
 import { loadCharacterRigWithFallback } from '../characters/remoteRigLoader';
 import type { CharacterPack } from '../characters/types';
-import { Live2DPhysicsEngine } from '../engine/physics';
-import { Live2DWebGLRenderer } from '../engine/webglRenderer';
+import { Live2DPhysicsEngine, Live2DWebGLRenderer } from 'banana-live2d-player';
 import {
   createDefaultParams,
   type ParamValues,
@@ -61,6 +60,8 @@ export class GuestActorRuntime {
       const parts: Record<string, { visible: boolean; opacity: number }> = {};
       for (const p of manifest.parts) parts[p.id] = { visible: p.visible, opacity: p.opacity };
       renderer.updatePartState(parts);
+      this.physics.setChains(manifest.physics, manifest.physicsFps);
+      this.physics.setHairTuning(pack.render.hairPhysics);
       this.physics.reset();
       this.ready = true;
     } finally {

@@ -31,7 +31,9 @@ function include(path: string): boolean {
 
 function files() {
   if (existsSync('.git')) {
-    return execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(include);
+    return execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+      .split('\0')
+      .filter((p) => include(p) && existsSync(p));
   }
   // Some hosted builders provide a clean source snapshot without Git metadata.
   return [...rootFiles, ...['src', 'electron', 'server', 'scripts', 'tests']

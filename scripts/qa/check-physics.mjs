@@ -6,7 +6,7 @@
 // >= tol % between 60 and 144 Hz, when a channel is unstable at 30 Hz, or when it moves before its driver.
 // --baseline: failures already present in a JSON report from the base commit are reported as known, not failed.
 // --root: check another checkout's src/engine (for example the PR base worktree). Exit 2 = usage error.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -26,7 +26,9 @@ for (let i = 0; i < argv.length; i++) {
 if (!(args.tol > 0)) { console.error('--tol must be a positive percentage'); process.exit(2); }
 
 const src = (p) => pathToFileURL(resolve(args.root, p)).href;
-const { Live2DPhysicsEngine } = await import(src('src/engine/physics.ts'));
+const { Live2DPhysicsEngine } = existsSync(resolve(args.root, 'src/engine/physics.ts'))
+  ? await import(src('src/engine/physics.ts'))
+  : await import('banana-live2d-player');
 const { createDefaultParams } = await import(src('src/types/live2d.ts'));
 
 // DEFAULT_PHYSICS_CONFIG in src/App.tsx with the stochastic and non-physical drivers off.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('petMode keeps eyes open and gaze natural when looking down-right at pet under top webcam', async () => {
-  const { computeEyeAndGazeParams } = await import('../src/engine/petFaceCompensation.ts');
+  const { computeEyeAndGazeParams } = await import('banana-live2d-player/tracking');
 
   const res = computeEyeAndGazeParams({
     blinkL: 0.26,
@@ -28,7 +28,7 @@ test('petMode keeps eyes open and gaze natural when looking down-right at pet un
 });
 
 test('petMode closes eyes cleanly on fast 30fps natural blinks (peak ~0.55) and single-eye winks', async () => {
-  const { computeEyeAndGazeParams } = await import('../src/engine/petFaceCompensation.ts');
+  const { computeEyeAndGazeParams } = await import('banana-live2d-player/tracking');
 
   const fastNaturalBlink = computeEyeAndGazeParams({
     blinkL: 0.55,
@@ -77,7 +77,7 @@ test('petMode closes eyes cleanly on fast 30fps natural blinks (peak ~0.55) and 
 });
 
 test('petMode aligns slightly asymmetric left/right blink scores to identical crisp granularity', async () => {
-  const { computeEyeAndGazeParams } = await import('../src/engine/petFaceCompensation.ts');
+  const { computeEyeAndGazeParams } = await import('banana-live2d-player/tracking');
 
   // Natural blink where one eye reports 0.56 and the other lags at 0.49
   const alignedBlink = computeEyeAndGazeParams({
@@ -104,7 +104,7 @@ test('petMode aligns slightly asymmetric left/right blink scores to identical cr
 });
 
 test('petMode gaze and blink calibration centers user sitting posture to straight-ahead', async () => {
-  const { computeEyeAndGazeParams } = await import('../src/engine/petFaceCompensation.ts');
+  const { computeEyeAndGazeParams } = await import('banana-live2d-player/tracking');
 
   const probe = computeEyeAndGazeParams({
     blinkL: 0.34,
@@ -147,7 +147,7 @@ test('petMode gaze and blink calibration centers user sitting posture to straigh
 });
 
 test('studio default mode (petMode=false) preserves original linear blink and gaze behavior', async () => {
-  const { computeEyeAndGazeParams } = await import('../src/engine/petFaceCompensation.ts');
+  const { computeEyeAndGazeParams } = await import('banana-live2d-player/tracking');
 
   const studio = computeEyeAndGazeParams({
     blinkL: 0.36,
@@ -170,7 +170,7 @@ test('studio default mode (petMode=false) preserves original linear blink and ga
 });
 
 test('computeEyeAndGazeParams maps right/left gaze consistently with mirror mode in studio and pet modes', async () => {
-  const { computeEyeAndGazeParams } = await import('../src/engine/petFaceCompensation.ts');
+  const { computeEyeAndGazeParams } = await import('banana-live2d-player/tracking');
 
   for (const petMode of [false, true]) {
     // User looks toward their anatomical right (screen right): lookOutR & lookInL activate

@@ -4,8 +4,8 @@ import {
   createWebcamFramePacer,
   normalizeWebcamFpsLimit,
   shouldPaceWebcamFrame,
-} from '../src/engine/webcamFramePacing.ts';
-import { WebcamFaceTracker } from '../src/engine/faceTracker.ts';
+} from 'banana-live2d-player/tracking';
+import { WebcamFaceTracker } from 'banana-live2d-player/tracking';
 import {
   createDefaultTrackingConfig,
   mergeTrackingConfig,

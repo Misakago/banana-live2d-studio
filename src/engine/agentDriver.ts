@@ -4,7 +4,7 @@ import {
   scaleTimeline,
   type Viseme,
   type VisemeTimeline,
-} from './viseme.ts';
+} from 'banana-live2d-player/lipsync';
 import {
   evaluateAgentKeyframes,
   getKeyframesDurationSec,

@@ -861,6 +861,8 @@ const ZH_CN: TranslationDict = {
     ParamHairSide2: '侧发尾段',
     ParamHairBack1: '后发中段',
     ParamHairBack2: '后发尾段',
+    ParamHairBackOut1: '外侧后发中段',
+    ParamHairBackOut2: '外侧后发尾段',
     ParamAhoge: '呆毛弹性',
     ParamCatEarBounce: '头饰弹跳',
     ParamCatEarGlow: '高光脉冲',
@@ -872,6 +874,9 @@ const ZH_CN: TranslationDict = {
     ParamTailSway: '尾摆',
     ParamBustX: '胸部左右摇',
     ParamBustY: '胸部上下摇',
+    ParamHeadRibbon1: '头饰飘带中段',
+    ParamHeadRibbon2: '头饰飘带尾段',
+    ParamHeadPendant: '头饰挂坠',
   },
 };
 
@@ -1308,6 +1313,8 @@ const ZH_TW: TranslationDict = {
     ParamHairSide2: '側髮尾段',
     ParamHairBack1: '後髮中段',
     ParamHairBack2: '後髮尾段',
+    ParamHairBackOut1: '外側後髮中段',
+    ParamHairBackOut2: '外側後髮尾段',
     ParamAhoge: '呆毛彈性',
     ParamCatEarBounce: '頭飾彈跳',
     ParamCatEarGlow: '高光脈衝',
@@ -1319,6 +1326,9 @@ const ZH_TW: TranslationDict = {
     ParamTailSway: '尾擺',
     ParamBustX: '胸部左右搖',
     ParamBustY: '胸部上下搖',
+    ParamHeadRibbon1: '頭飾飄帶中段',
+    ParamHeadRibbon2: '頭飾飄帶尾段',
+    ParamHeadPendant: '頭飾掛墜',
   },
 };
 
@@ -1755,6 +1765,8 @@ const EN: TranslationDict = {
     ParamHairSide2: 'Side Hair Tip',
     ParamHairBack1: 'Back Hair Mid',
     ParamHairBack2: 'Back Hair Tip',
+    ParamHairBackOut1: 'Outer Back Hair Mid',
+    ParamHairBackOut2: 'Outer Back Hair Tip',
     ParamAhoge: 'Ahoge Bounce',
     ParamCatEarBounce: 'Acc Bounce',
     ParamCatEarGlow: 'Glow Pulse',
@@ -1766,6 +1778,9 @@ const EN: TranslationDict = {
     ParamTailSway: 'Tail Sway',
     ParamBustX: 'Bust Sway',
     ParamBustY: 'Bust Bounce',
+    ParamHeadRibbon1: 'Head Ribbon Mid',
+    ParamHeadRibbon2: 'Head Ribbon Tip',
+    ParamHeadPendant: 'Head Pendant',
   },
 };
 
@@ -2202,6 +2217,8 @@ const JA: TranslationDict = {
     ParamHairSide2: '横髪 毛先',
     ParamHairBack1: '後髪 中段',
     ParamHairBack2: '後髪 毛先',
+    ParamHairBackOut1: '外側の後髪 中段',
+    ParamHairBackOut2: '外側の後髪 毛先',
     ParamAhoge: 'アホ毛',
     ParamCatEarBounce: '装飾の揺れ',
     ParamCatEarGlow: '発光パルス',
@@ -2213,6 +2230,9 @@ const JA: TranslationDict = {
     ParamTailSway: '尻尾ゆれ',
     ParamBustX: '胸の横揺れ',
     ParamBustY: '胸の縦揺れ',
+    ParamHeadRibbon1: '頭リボン 中段',
+    ParamHeadRibbon2: '頭リボン 先端',
+    ParamHeadPendant: '頭ペンダント',
   },
 };
 
@@ -2649,6 +2669,8 @@ const KO: TranslationDict = {
     ParamHairSide2: '옆머리 끝단',
     ParamHairBack1: '뒷머리 중단',
     ParamHairBack2: '뒷머리 끝단',
+    ParamHairBackOut1: '바깥 뒷머리 중단',
+    ParamHairBackOut2: '바깥 뒷머리 끝단',
     ParamAhoge: '바보털 탄성',
     ParamCatEarBounce: '장식 바운스',
     ParamCatEarGlow: '발광 펄스',
@@ -2660,6 +2682,9 @@ const KO: TranslationDict = {
     ParamTailSway: '꼬리 흔들림',
     ParamBustX: '가슴 좌우 흔들림',
     ParamBustY: '가슴 상하 흔들림',
+    ParamHeadRibbon1: '머리 리본 중단',
+    ParamHeadRibbon2: '머리 리본 끝단',
+    ParamHeadPendant: '머리 펜던트',
   },
 };
 

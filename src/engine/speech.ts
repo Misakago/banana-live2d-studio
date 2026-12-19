@@ -12,19 +12,19 @@
 import {
   analyzeAudioBuffer,
   alignTimelineToAudio,
-  extractLiveFormantCues,
-  hasAudibleEnergy,
-  sampleAudioFrame,
-  type AudioLipAnalysis,
-} from './audioLipSync.ts';
-import {
   buildVisemeTimeline,
+  extractLiveFormantCues,
   findSegmentAt,
   findSegmentByChar,
+  hasAudibleEnergy,
+  sampleAudioFrame,
   scaleTimeline,
+  type AudioLipAnalysis,
   type Viseme,
   type VisemeTimeline,
-} from './viseme.ts';
+} from 'banana-live2d-player/lipsync';
+
+export { hasAudibleEnergy };
 
 import {
   normalizePrefixedCloudVoice,
