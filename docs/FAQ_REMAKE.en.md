@@ -22,7 +22,7 @@ Use native RGBA transparent PNGs when available. Green-screen keying can erase g
 
 ## 3. Leftover dark lines in the eyes, or chopped blocks on sleeve or hair edges?
 
-Look at the boundary between the sclera and lashes on overlapping sheets. Open the affected layer in `public/characters/<your_pack>/parts/` (for example `eye_L_sclera.png` or `face_base.png`). Remove stray marks or repair the edge, keep the canvas size and save. Refresh the browser to check the result. For inspecting the six mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
+Look at the boundary between the sclera and lashes on overlapping sheets. Open the affected layer in `public/characters/<your_pack>/parts/` (for example `eye_L_sclera.png` or `face_base.png`). Remove stray marks or repair the edge, keep the canvas size and save. Refresh the browser to check the result. For inspecting eye, mouth, or all part layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
 
 ## 4. Which terms apply to my original character?
 

@@ -7,10 +7,11 @@ import { PNG } from 'pngjs';
 import {
   MAX_PNG_BYTES,
   MAX_TEXTURE_DIM,
-  filterMouthParts,
+  VIEWER_SCOPES,
+  filterPartsByScope,
   hasPngSignature,
-  isMouthLayerId,
   planMouthDraw,
+  planPartsDraw,
 } from './model.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -213,15 +214,17 @@ export function createTextureViewerServer({
       const rigPath = path.resolve(publicDir, assetBaseRel, rigFile);
       if (!isInsideDir(publicDir, rigPath) || !fs.existsSync(rigPath)) continue;
       const rig = JSON.parse(fs.readFileSync(rigPath, 'utf-8'));
-      const mouthParts = filterMouthParts(rig);
-      if (mouthParts.length === 0) continue;
+      const allParts = filterPartsByScope(rig, 'all');
+      if (allParts.length === 0) continue;
       packs.push({
         id: String(raw.id),
         order: raw.order ?? 99,
         name: raw.i18n?.en?.name || raw.i18n?.['zh-CN']?.name || String(raw.id),
         assetBaseRel,
         rigPath,
-        mouthCount: mouthParts.length,
+        partCount: allParts.length,
+        mouthCount: filterPartsByScope(rig, 'mouth').length,
+        eyeCount: filterPartsByScope(rig, 'eyes').length,
       });
     }
     return packs.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
@@ -240,15 +243,15 @@ export function createTextureViewerServer({
     return found;
   }
 
-  function resolveMouthPartFile(rig, partId) {
-    if (!isMouthLayerId(partId)) {
-      const err = new Error(`Part "${partId}" is outside the mouth-only viewer scope.`);
+  function resolvePartFile(rig, partId) {
+    if (typeof partId !== 'string' || !partId.trim()) {
+      const err = new Error('Missing or invalid part ID.');
       err.statusCode = 400;
       throw err;
     }
-    const part = filterMouthParts(rig).find((p) => p.id === partId);
+    const part = filterPartsByScope(rig, 'all').find((p) => p.id === partId);
     if (!part) {
-      const err = new Error(`Mouth layer not found in rig: ${partId}`);
+      const err = new Error(`Layer not found in rig: ${partId}`);
       err.statusCode = 404;
       throw err;
     }
@@ -260,6 +263,18 @@ export function createTextureViewerServer({
       throw err;
     }
     return { part, full, rel };
+  }
+
+  function enrichDrawPlan(drawPlan) {
+    return drawPlan.map((entry) => {
+      const rel = String(entry.src || '').replace(/^\.\//, '');
+      const full = path.resolve(publicDir, rel);
+      const canSavePng = path.extname(full).toLowerCase() === '.png';
+      const stats = canSavePng && isInsideDir(publicDir, full) && fs.existsSync(full)
+        ? { ...readPngStats(full), relPath: rel }
+        : null;
+      return { ...entry, stats, canSavePng };
+    });
   }
 
   const server = http.createServer(async (req, res) => {
@@ -289,33 +304,30 @@ export function createTextureViewerServer({
       }
 
       if (req.method === 'GET' && pathname === '/api/packs') {
-        const packs = listCharacterPacks().map(({ id, name, order, assetBaseRel, mouthCount }) => ({
+        const packs = listCharacterPacks().map(({ id, name, order, assetBaseRel, partCount, mouthCount, eyeCount }) => ({
           id,
           name,
           order,
           assetBaseRel,
+          partCount,
           mouthCount,
+          eyeCount,
         }));
         sendJson(res, 200, { packs, studioUrl });
         return;
       }
 
-      if (req.method === 'GET' && pathname === '/api/mouth') {
+      if (req.method === 'GET' && (pathname === '/api/parts' || pathname === '/api/mouth')) {
         const pack = resolvePack(url.searchParams.get('char'));
+        const reqScope = pathname === '/api/mouth' ? 'mouth' : (url.searchParams.get('scope') || 'all');
+        const scope = VIEWER_SCOPES.includes(reqScope) ? reqScope : 'all';
         const rig = JSON.parse(fs.readFileSync(pack.rigPath, 'utf-8'));
-        const drawPlan = planMouthDraw(rig);
-        const parts = drawPlan.map((entry) => {
-          const rel = String(entry.src || '').replace(/^\.\//, '');
-          const full = path.resolve(publicDir, rel);
-          const canSavePng = path.extname(full).toLowerCase() === '.png';
-          const stats = canSavePng && isInsideDir(publicDir, full) && fs.existsSync(full)
-            ? { ...readPngStats(full), relPath: rel }
-            : null;
-          return { ...entry, stats, canSavePng };
-        });
+        const drawPlan = scope === 'mouth' ? planMouthDraw(rig) : planPartsDraw(rig, scope);
+        const parts = enrichDrawPlan(drawPlan);
         sendJson(res, 200, {
           pack: { id: pack.id, name: pack.name, assetBaseRel: pack.assetBaseRel },
           schema: rig.schema === 2 ? 2 : 1,
+          scope,
           canvas: {
             width: Number(rig.canvasWidth) || 864,
             height: Number(rig.canvasHeight) || 1152,
@@ -329,7 +341,7 @@ export function createTextureViewerServer({
         const pack = resolvePack(url.searchParams.get('char'));
         const partId = url.searchParams.get('part');
         const rig = JSON.parse(fs.readFileSync(pack.rigPath, 'utf-8'));
-        const { full } = resolveMouthPartFile(rig, partId);
+        const { full } = resolvePartFile(rig, partId);
 
         if (path.extname(full).toLowerCase() !== '.png') {
           sendJson(res, 415, { error: 'Preview only. Saving a PNG would change the texture format.' });
