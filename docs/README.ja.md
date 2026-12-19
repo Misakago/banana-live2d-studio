@@ -118,8 +118,8 @@
 **範囲フィードバック** でモデルの一部を囲み、コメントを添えてコピーまたはダウンロードできます。コメントや画像は自動送信されません。
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 [Studio · Web](https://langcore-live2d-studio.togetherconsider.workers.dev/)
@@ -127,13 +127,13 @@ npm run dev
 外部 CDN 依存ゼロの静的バンドルをビルド：
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 Cloudflare Workers Static Assets へデプロイ：
 
 ```bash
-npm run deploy
+pnpm run deploy
 ```
 
 GitHub **Release** 公開時も `.github/workflows/deploy.yml` が自動デプロイする。Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`。

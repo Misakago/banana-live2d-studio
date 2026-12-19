@@ -21,7 +21,7 @@
 
 ## 3. 眼睛残留黑线、袖子或头发边缘被切块？
 - **原因**：原设定图过于复杂或局部重叠严重时，生图模型会在眼白/睫毛交界留下残线。
-- **快速修复**：直接在 `public/characters/<your_pack>/parts/` 中找到对应的单个 PNG（例如 `eye_L_sclera.png` 或 `face_base.png`），用任意画图软件手动擦除 10 秒，保存后刷新浏览器即可立即生效，无需重跑整套流程。若需逐像素检查嘴部 6 层纹理、透明边缘或暂存替换对比，可运行 `npm run texture-viewer`（纯本地工具，不修改 `rig.json`）。
+- **快速修复**：直接在 `public/characters/<your_pack>/parts/` 中找到对应的单个 PNG（例如 `eye_L_sclera.png` 或 `face_base.png`），用任意画图软件手动擦除 10 秒，保存后刷新浏览器即可立即生效，无需重跑整套流程。若需逐像素检查嘴部 6 层纹理、透明边缘或暂存替换对比，可运行 `pnpm run texture-viewer`（纯本地工具，不修改 `rig.json`）。
 
 ## 4. 自己制作的角色可以接商单吗？
 
@@ -33,9 +33,9 @@
 3. 角色资源完全独立放在 `src/characters/<id>/` 与 `public/characters/<id>/`，包含 5 语配置与 `LICENSE.md`（匹配 [CC BY-NC-ND 4.0](./ASSETS_LICENSE.md)），不修改核心引擎或硬编码角色 ID。
 4. 本地跑通：
    ```bash
-   npm run check:packs
-   npm test
-   npm run build
+   pnpm run check:packs
+   pnpm test
+   pnpm run build
    ```
 
 ## 6. AI 说打包前还缺图层？
@@ -51,7 +51,7 @@
 
 每个提示词文件对应一整轮拆件，输入是头部裁切图。手动补单件时，附上头部裁切图，只复制那一层的段落，并说明只要这一层，再把结果贴回原来的裁切位置。裁切、画布锁定和透明背景的写法见 [§3.3](../.agents/skills/nb3-live2d-studio/references/nb3-part-decomposition.md#33-mouth-kit-and-closed-eyes-copyable-prompts)。
 
-有 API key 时，[batch_split.py](../scripts/nb3-batch-split/README.md) 会生成并对齐前三行的图层。`npm run check:packs` 需要先装 [Node.js](https://nodejs.org/)。
+有 API key 时，[batch_split.py](../scripts/nb3-batch-split/README.md) 会生成并对齐前三行的图层。`pnpm run check:packs` 需要先装 [Node.js](https://nodejs.org/)。
 
 ---
 
@@ -59,9 +59,9 @@
 
 1. **503 / Image Quota Limits**: Generate 2K/4K part sheets in **Google AI Studio** or **Google Flow**, then drop them into your local workspace for Antigravity / `rigkit` to finish alignment and rigging.
 2. **Green / Cyan Outfits**: Prefer native RGBA transparent PNGs (default in `nb3-live2d-studio`). If falling back to matte keying on green/cyan characters, use a **pure white background + boundary flood-fill** instead of `#00FF00` green screen.
-3. **Minor Artifacts (eye lines / sleeve edges)**: Edit the individual PNG directly under `public/characters/<id>/parts/` and reload — no need to rerun the full pipeline. For inspecting the 6 mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
+3. **Minor Artifacts (eye lines / sleeve edges)**: Edit the individual PNG directly under `public/characters/<id>/parts/` and reload — no need to rerun the full pipeline. For inspecting the 6 mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `pnpm run texture-viewer` (local-only, never edits `rig.json`).
 4. **Original work**. You choose the terms for independent artwork and new rig data you own. See the [delivery checklist](./ASSETS_LICENSE.md#original-characters) for paid work, complete exports, the runtime and hosted versions.
-5. **Official capsule**. Apply first and wait for confirmation, include `Fixes #<issue>` in the PR body, keep the pack decoupled under `src/characters/<id>/` + `public/characters/<id>/`, and verify `npm run check:packs && npm test && npm run build`.
+5. **Official capsule**. Apply first and wait for confirmation, include `Fixes #<issue>` in the PR body, keep the pack decoupled under `src/characters/<id>/` + `public/characters/<id>/`, and verify `pnpm run check:packs && pnpm test && pnpm run build`.
 6. **Layers still missing before packing**: see the [missing-layer table](./FAQ_REMAKE.en.md#6-the-agent-says-layers-are-still-missing-before-packing).
 
 ---

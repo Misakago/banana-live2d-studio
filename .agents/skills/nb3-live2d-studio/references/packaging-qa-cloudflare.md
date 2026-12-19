@@ -51,7 +51,7 @@ Expose an inert demo bridge in `App.tsx` (`window.__studioDemo.setMockTracking /
 
 ### A. Build & Clean Static Archive
 ```bash
-npm run build
+pnpm run build
 find dist -name '.DS_Store' -delete
 rm -f <project-name>-static.zip
 (cd dist && zip -qr ../<project-name>-static.zip .)
@@ -78,11 +78,11 @@ Always use **Cloudflare Workers Static Assets** with current `compatibility_date
 ```
 
 ### C. Dry-Run, Deploy & Live Smoke Test
-1. Verify auth (`npx -y wrangler whoami`; if unauthenticated, ask user to run `npx wrangler login`).
+1. Verify auth (`pnpm dlx wrangler whoami`; if unauthenticated, ask user to run `pnpm dlx wrangler login`).
 2. Dry-run and deploy:
    ```bash
-   npx -y wrangler deploy --config config/wrangler.jsonc --dry-run
-   npm run deploy
+   pnpm dlx wrangler deploy --config config/wrangler.jsonc --dry-run
+   pnpm run deploy
    ```
 3. Smoke-test live endpoints (in `zsh`, **never** name a loop variable `path` because it shadows `$PATH`!):
    ```bash

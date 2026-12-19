@@ -25,19 +25,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: pnpm/action-setup@v5
+
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
 
       - name: Install
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Check character packs
-        run: npm run check:packs
+        run: pnpm run check:packs
 
       - name: Build
-        run: npm run build
+        run: pnpm run build
         env:
           VITE_SHOW_DAFEIYU: ${{ github.event.inputs.show_dafeiyu == 'true' && 'true' || vars.VITE_SHOW_DAFEIYU }}
 

@@ -34,9 +34,9 @@ Search existing issues before opening a new one.
 ## 3. Local loop
 
 ```bash
-npm install
-npm run dev
-npm run check:packs
+pnpm install
+pnpm run dev
+pnpm run check:packs
 ```
 
 Do not commit webcam recordings of other people. For bundled art, include the creator's credit and license. See [asset terms and independent packs](../docs/ASSETS_LICENSE.md#original-characters) and the [capsule application](./ISSUE_TEMPLATE/05-capsule-slot.yml).
@@ -49,11 +49,11 @@ Keep a single checkout and build. These are responsibility boundaries within the
 |---|---|---|
 | Studio and controls | [App](../src/App.tsx) coordinates mode, undo and bridge updates. [InspectorPanel](../src/components/InspectorPanel.tsx) and [MobileStudioChrome](../src/components/MobileStudioChrome.tsx) use [shared editors](../src/components/StudioEditors.tsx) and [panel state](../src/components/studioPanelModel.ts). Keep labels in [i18n](../src/i18n/). | `node --test tests/studioLayerView.test.mjs tests/trackingSourceState.test.mjs`. Try keyboard, touch, undo/redo, and switching modes. |
 | Renderer and tracking | [Parameter definitions](../src/types/live2d.ts) and [parsed rigs](../src/characters/parseRig.ts) feed [WebGL2](../src/engine/webglRenderer.ts) and [physics](../src/engine/physics.ts). [Face tracking](../src/engine/faceTracker.ts) and [cast](../src/stage/cast.ts) supply motion. Keep UI, files and character-specific choices out of the deformation math. | `node --test tests/eyeGazeConfig.test.mjs tests/physicsGravity.test.mjs tests/remoteCharacterRig.test.mjs`. Compare neutral and ±30° poses on two rigs. |
-| Character packs and offline tools | [Registry](../src/characters/registry.ts) reads pack metadata. [Rigkit](../scripts/rigkit/index.mjs) writes independent assets. [Batch split](../scripts/nb3-batch-split/README.en.md) prepares layers outside the Studio runtime. Keep its Python dependencies outside the Studio bundle. | `node --test tests/rigkit.test.mjs tests/batchSplit.test.mjs`, `npm run check:packs`. Switch to the pack and back on desktop and mobile. |
+| Character packs and offline tools | [Registry](../src/characters/registry.ts) reads pack metadata. [Rigkit](../scripts/rigkit/index.mjs) writes independent assets. [Batch split](../scripts/nb3-batch-split/README.en.md) prepares layers outside the Studio runtime. Keep its Python dependencies outside the Studio bundle. | `node --test tests/rigkit.test.mjs tests/batchSplit.test.mjs`, `pnpm run check:packs`. Switch to the pack and back on desktop and mobile. |
 | Exports and cards | [Cubism export](../src/export/cubismExport.ts), [Holo Card](../src/engine/holoCardExport.ts) and [SAR](../src/sarCard/SarCardStage.tsx) own their respective output formats. | `node --test tests/poseChecks.test.mjs tests/holoCard.test.mjs tests/sarCard*.test.mjs`. Open a real export and verify cancel and retry. |
-| Community Workshop | [pieces.json](../src/workshop/pieces.json) drives [Studio](../src/components/WorkshopShelf.tsx) and all four README grids. Keep its order aligned with [discussion #49](https://github.com/Misakago/langcore-live2d-studio/discussions). | `npm run workshop:sync`, then `node --test tests/workshop*.test.mjs`. Check the author, source and cover. |
+| Community Workshop | [pieces.json](../src/workshop/pieces.json) drives [Studio](../src/components/WorkshopShelf.tsx) and all four README grids. Keep its order aligned with [discussion #49](https://github.com/Misakago/langcore-live2d-studio/discussions). | `pnpm run workshop:sync`, then `node --test tests/workshop*.test.mjs`. Check the author, source and cover. |
 
-For example, a head-direction button that sets existing X/Y parameters belongs in Studio. Send both values in one undo step. Change the engine only when a parameter's meaning or deformation changes. Before submitting, run `npm run check:packs`, `npm test` and `npm run build` from the root.
+For example, a head-direction button that sets existing X/Y parameters belongs in Studio. Send both values in one undo step. Change the engine only when a parameter's meaning or deformation changes. Before submitting, run `pnpm run check:packs`, `pnpm test` and `pnpm run build` from the root.
 
 ### Large media and offline assets
 
@@ -114,9 +114,9 @@ Filter issues by [`good first issue`](https://github.com/Misakago/langcore-live2
 ### 로컬 루프
 
 ```bash
-npm install
-npm run dev
-npm run check:packs
+pnpm install
+pnpm run dev
+pnpm run check:packs
 ```
 
 웹캠으로 찍은 다른 사람의 영상은 커밋하지 마세요. 기본 제공 캐릭터의 출처와 라이선스를 명시하고 [독립 팩과 캡슐의 이용 조건](../docs/ASSETS_LICENSE.md#original-characters)을 확인하세요.
@@ -153,9 +153,9 @@ Issue を先に作成し、PR では `Fixes #番号` でその Issue を参照�
 ### ローカルでの確認
 
 ```bash
-npm install
-npm run dev
-npm run check:packs
+pnpm install
+pnpm run dev
+pnpm run check:packs
 ```
 
 ## 行为守则 / Code of conduct

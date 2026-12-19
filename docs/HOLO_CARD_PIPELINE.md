@@ -31,13 +31,13 @@ Anyone with an external Live2D model (Cubism, VTube Studio transparent screensho
 
 ---
 
-## 3. Reusable CLI Pipeline (`npm run build:card`)
+## 3. Reusable CLI Pipeline (`pnpm run build:card`)
 
 Batch-generate zero-CDN offline `.html` collectibles (with built-in **2.5D Flat Card / 3D Acrylic Brick** toggle) for any Live2D character or pack directory from the terminal:
 
 ```bash
 # 1) Turn ANY transparent Live2D character PNG into a 3D Transparent Acrylic Brick + 2.5D Holo Card
-npm run build:card -- \
+pnpm run build:card -- \
   --character ./my-live2d-character.png \
   --name "My Character" \
   --mode slab \
@@ -45,13 +45,13 @@ npm run build:card -- \
   --out ./dist-cards/my-character.html
 
 # 2) Package an existing holo-card 4-layer directory (or banana3-25d-parallax folder)
-npm run build:card -- \
+pnpm run build:card -- \
   --pack ./my-holo-pack/ \
   --mode flat \
   --out ./dist-cards/my-card.html
 
 # 3) See all options (depth, glow, foil, custom background/UI/back, --no-autofit)
-npm run build:card -- --help
+pnpm run build:card -- --help
 ```
 
 ### Shared Pipeline Modules

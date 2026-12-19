@@ -121,7 +121,7 @@ Before spending P4, the script checks the largest connected face region after ex
 3. Inspect `compare.jpg` for visible changes and swapped layers. After any replacement or resizing, run the offline checker on the actual full-canvas sheets being packed:
 
 ```bash
-python scripts/nb3-batch-split/check_rear_hair.py parts/01_back_hair.png parts/04_face_base.png qa
+uv run scripts/nb3-batch-split/check_rear_hair.py parts/01_back_hair.png parts/04_face_base.png qa
 ```
 
 4. Verify the final rig in the studio at neutral, left/right and up/down extremes, including some roll. Check the exposed inner hair against adjacent shadows and look for disconnections or clipping throughout the motion. A successful command means ready for this review.

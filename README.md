@@ -147,20 +147,20 @@ https://github.com/user-attachments/assets/7b9a1ef7-35cb-4ea9-81a6-19f6e0a2acc9
 ### 本地运行
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 构建 100% 离线自包含静态产物（`base: './'`，零外部 CDN 依赖）：
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 一键部署至 Cloudflare Workers Static Assets：
 
 ```bash
-npm run deploy
+pnpm run deploy
 ```
 
 正式发版会走 GitHub Actions：发布 **Release** 即自动部署（`.github/workflows/deploy.yml`）。仓库 Secrets 需配置 `CLOUDFLARE_API_TOKEN`（Workers Scripts Edit）和 `CLOUDFLARE_ACCOUNT_ID`，然后 `gh release create`。也可在 **Actions → Deploy Cloudflare Workers → Run workflow** 手动跑。
@@ -190,7 +190,7 @@ npm run deploy
 - **Physics3 耦合多段摆锤物理**（`src/engine/physics.ts`）：10 组耦合摆锤实时驱动刘海、三段侧发/后发、高弹呆毛、机械猫耳、2D 果冻眼高光晃动、外眼角睫毛微颤、百褶裙摆与机能飘带。
 - **纯本地隐私面捕**（`src/engine/faceTracker.ts`）：离线打包 MediaPipe Face Landmarker（ARKit 52）+ 逐通道 One-Euro 自适应滤波 + 麦克风音频口型 + **隐私模式**（默认开启，隐藏摄像头画面，仅渲染暗色面部捕捉点云）。
 - **单图层独立放大预览**：点击任意拆件缩略图即可在灯箱中 `50%–500%` 缩放平移、切换亮暗透明棋盘格底色，并支持单层 PNG 下载。
-- **真·透明桌面浮窗（桌宠模式）**（本地开发可用）：在 `npm run dev` 启动后点击顶部工具栏「桌宠」按钮，即可将当前角色（含自行导入的 Live2D 角色）抠出为无边框透明置顶桌宠，支持透明区像素级穿透、`Ctrl + 左键` 快速切换穿透、120Hz 跟手拖拽与滚轮/角标等比缩放、右键与系统托盘菜单，以及全屏/遮挡不中断的独立面捕与口型同步。
+- **真·透明桌面浮窗（桌宠模式）**（本地开发可用）：在 `pnpm run dev` 启动后点击顶部工具栏「桌宠」按钮，即可将当前角色（含自行导入的 Live2D 角色）抠出为无边框透明置顶桌宠，支持透明区像素级穿透、`Ctrl + 左键` 快速切换穿透、120Hz 跟手拖拽与滚轮/角标等比缩放、右键与系统托盘菜单，以及全屏/遮挡不中断的独立面捕与口型同步。
 - **全端适配与 5 语言切换**：遵循 Material Design 3 + Apple HIG 毛玻璃设计规范，内置 **简体中文 / 繁體中文 / English / 日本語 / 한국어** 一键切换、明暗双主题、移动端多点触控捏合缩放与非阻塞半高抽屉。
 
 </details>

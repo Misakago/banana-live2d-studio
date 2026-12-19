@@ -12,20 +12,13 @@ Full rules (four-pass division, cropping, auto-registration, long side-lock hand
 
 Run these commands from the repository root. Replace `character.png` with your image or directory. For new generations, set `GEMINI_API_KEY` in your local environment first. Keep it out of version control. Generation sends the image to the model service and can incur charges. Only use images you have permission to upload.
 
-### macOS / Linux
+### macOS / Linux / Windows
+
+Install [uv](https://docs.astral.sh/uv/) first (it automatically provisions the Python version from `.python-version` and locked dependencies from `uv.lock`):
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r scripts/nb3-batch-split/requirements.txt
-.venv/bin/python scripts/nb3-batch-split/batch_split.py "character.png" out/split --workers 8
-```
-
-### Windows PowerShell
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r scripts/nb3-batch-split/requirements.txt
-.\.venv\Scripts\python.exe scripts/nb3-batch-split/batch_split.py "character.png" out/split --workers 8
+uv sync
+uv run scripts/nb3-batch-split/batch_split.py "character.png" out/split --workers 8
 ```
 
 ### Options and cache
@@ -40,7 +33,7 @@ py -3 -m venv .venv
 1. Start with one image. If you already have transparent layers, [check and bind them directly](../../docs/FAQ_REMAKE.en.md).
 2. First inspect the rear hair shown alone in `rear_hair.png` and the area after the face moves away, then look at `contact.jpg` and `compare.jpg`. Behind the face, continue the shadow colour of the neighbouring nape strands. Light hair must also avoid the outer highlights. Check hair roots, shoulders and neck, eyelids and held props.
 3. The left/right split uses the centre of the full eye pair from the second pass and finds the column with the fewest valid pixels in the middle region. The character's right side `_R` maps to the viewer's left. If only one side is output, check whether the other side of the source is empty or the whole side has alpha below 16. The background is always written.
-4. Check mouth shapes, closed eyes and hem, and add parts as the character needs. Use the [copyable prompts](../../.agents/skills/nb3-live2d-studio/references/nb3-part-decomposition.md#33-mouth-kit-and-closed-eyes-copyable-prompts) for mouth shapes and closed eyes. After you generate a character pack, run `npm run check:packs`, then test head turns and blinks in the workbench.
+4. Check mouth shapes, closed eyes and hem, and add parts as the character needs. Use the [copyable prompts](../../.agents/skills/nb3-live2d-studio/references/nb3-part-decomposition.md#33-mouth-kit-and-closed-eyes-copyable-prompts) for mouth shapes and closed eyes. After you generate a character pack, run `pnpm run check:packs`, then test head turns and blinks in the workbench.
 
 ## Four-pass division
 
@@ -64,7 +57,7 @@ Run P1 first, then P2 and P3 in parallel, then P4. Different images can run conc
 - **Fill hidden regions.** P1 fills rear hair behind the face and torso, the neck beneath the hair and shoulders under the arms. P2 restores the forehead, temples and cheeks. Continue side locks from root to tip and complete brows and lashes under the bangs. Fill the iris with its underlying colour, including the area beneath the highlight.
 - **Keep the original layer order.** P3 creates a separate shadowed insert. Place it behind the original rear hair only where P1 left gaps. Keep each verified layer until its replacement passes the same checks.
 - **Check and recover**. Before P4 the script checks rear-hair coverage inside the face outline and stops that character with a non-zero status when it finds a gap. Read the gap count and the jaw-adjacent luminance in `rear_hair.json`, then compare colours on the same hair lock. To fix it, use a full transparent rear hair at source size and add `--only <character> --rear-hair corrected_rear.png` to the original command. Use `--no-rear-hair <character>` only for characters that really have no rear hair. Still check head turn, tilt up and tilt down on the other successful results.
-- **Offline check of existing layers**. From the repo root run `python scripts/nb3-batch-split/check_rear_hair.py rear_hair.png face_base.png check_dir`. Use your virtual environment’s Python interpreter. Both images must be full RGBA canvases with the same coordinates. This check does not call the model.
+- **Offline check of existing layers**. From the repo root run `uv run scripts/nb3-batch-split/check_rear_hair.py rear_hair.png face_base.png check_dir`. Both images must be full RGBA canvases with the same coordinates. This check does not call the model.
 
 Details are in section 6 of the template document.
 

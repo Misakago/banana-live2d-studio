@@ -28,5 +28,5 @@
 
 ## 5. 검증
 
-- [ ] `npm run check:packs`, `npm test`, `npm run build`가 모두 통과합니다.
+- [ ] `pnpm run check:packs`, `pnpm test`, `pnpm run build`가 모두 통과합니다.
 - [ ] 기본 포즈, 머리 최대 회전·기울기, 눈 깜빡임과 입 모양, 양팔 흔들림, 의상·꼬리 물리, 액세서리 토글, 모바일 화면 상단 여백을 육안으로 확인했습니다.

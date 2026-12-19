@@ -28,5 +28,5 @@
 
 ## 5. 验收检查
 
-- [ ] `npm run check:packs`、`npm test` 与 `npm run build` 全部通过。
+- [ ] `pnpm run check:packs`、`pnpm test` 与 `pnpm run build` 全部通过。
 - [ ] 目视检查默认姿态、极限转头与歪头、眨眼与口型、双臂摆动、衣饰与尾巴物理、穿搭饰品开关及移动端顶部留白。

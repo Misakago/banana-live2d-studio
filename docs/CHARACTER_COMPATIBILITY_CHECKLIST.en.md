@@ -28,5 +28,5 @@ Run through this checklist before shipping a new character pack. Linked source f
 
 ## 5. Verification
 
-- [ ] `npm run check:packs`, `npm test`, and `npm run build` all pass.
+- [ ] `pnpm run check:packs`, `pnpm test`, and `pnpm run build` all pass.
 - [ ] Visually check neutral pose, extreme head angles, blinks and mouth shapes, arm swing, cloth/tail physics, accessory toggles, and mobile headroom.

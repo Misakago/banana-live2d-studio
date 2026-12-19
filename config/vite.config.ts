@@ -9,7 +9,7 @@ import { presenceDevPlugin } from '../server/presenceDevPlugin';
 import { agentDriverPlugin } from '../server/agentDriverPlugin';
 import { obsBridgePlugin } from '../server/obsBridgePlugin';
 
-// The single-character ZIP omits the duplicate copy of the locked npm runtime.
+// The single-character ZIP omits the duplicate copy of the locked pnpm runtime.
 if (!existsSync('public/mediapipe/wasm')) {
   cpSync('node_modules/@mediapipe/tasks-vision/wasm', 'public/mediapipe/wasm', { recursive: true });
 }

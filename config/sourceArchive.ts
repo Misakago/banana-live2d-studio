@@ -7,7 +7,9 @@ import type { Plugin } from 'vite';
 const archive = 'downloads/langcore-source.zip';
 const readme = 'docs/SOURCE_ZIP.txt';
 const rootFiles = new Set([
-  'LICENSE', 'package.json', 'package-lock.json', 'index.html', 'tsconfig.json', '.gitignore',
+  'LICENSE', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+  'pyproject.toml', 'uv.lock', '.python-version',
+  'index.html', 'tsconfig.json', '.gitignore',
   'config/vite.config.ts', 'config/sourceArchive.ts', 'config/wrangler.jsonc', 'config/env.example',
   'docs/ASSETS_LICENSE.md', 'public/_headers', 'public/manifest.webmanifest',
   'public/model/NOTICE.txt', 'public/model/rig.json', 'public/model/avatar.png',
@@ -24,7 +26,7 @@ function include(path: string): boolean {
   // These suites require the omitted artwork, demo documentation or additional rigs.
   if (/^tests\/(sourceArchive|aiGirlsRecipe|characterCollection|workshopIndex|outfitAccessories)\.test\.mjs$/.test(path)) return false;
   return /^(src|electron|server|scripts|tests)\/[\w./-]+\.(tsx?|mts|[cm]js|glsl|css|py|md)$/.test(path)
-    || /^scripts\/nb3-batch-split\/(prompts\/\w+|requirements)\.txt$/.test(path);
+    || /^scripts\/nb3-batch-split\/prompts\/\w+\.txt$/.test(path);
 }
 
 function files() {

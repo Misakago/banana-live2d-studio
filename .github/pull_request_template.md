@@ -19,5 +19,5 @@ Fixes #
 ## Checklist
 
 - [ ] I opened (or linked) an issue **before** this PR
-- [ ] Demo / `npm run dev` still runs
+- [ ] Demo / `pnpm run dev` still runs
 - [ ] No webcam footage of other people in screenshots

@@ -75,7 +75,7 @@ export function petBridgePlugin(): Plugin {
           const electronBin = resolveElectronBinary();
           if (!electronBin) {
             throw new Error(
-              'ELECTRON_NOT_INSTALLED: Electron binary is missing. Run "npm install" to enable Desktop Pet.'
+              'ELECTRON_NOT_INSTALLED: Electron binary is missing. Run "pnpm install" to enable Desktop Pet.'
             );
           }
           if (launcher.isRunning()) {

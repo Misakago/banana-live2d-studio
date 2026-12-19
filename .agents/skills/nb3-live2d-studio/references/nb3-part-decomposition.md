@@ -176,7 +176,7 @@ Save it as `eye_R_closed`. Repeat with "viewer's right" for `eye_L_closed`. The 
 2. Hide all mouth and eye layers. `face_base` must show clean skin there. A leftover mouth line will show through every expression.
 3. Place each closed eye over `face_base` with that eye's open layers hidden. It must sit at the height of the open eye, with no trace of eye white or skin around it.
 
-After packing, check each mouth layer's alpha edges with `npm run texture-viewer`, then test blinks, a smile and A/I/U/E/O in the Studio.
+After packing, check each mouth layer's alpha edges with `pnpm run texture-viewer`, then test blinks, a smile and A/I/U/E/O in the Studio.
 
 ## 4. Automated Rig Extraction (`scripts/recipes/<id>.recipe.mjs` & `rigkit`)
 Write a deterministic Node + `pngjs` recipe script using `scripts/rigkit/index.mjs` that:
@@ -184,7 +184,7 @@ Write a deterministic Node + `pngjs` recipe script using `scripts/rigkit/index.m
 2. Aligns generated sub-sheets onto the canonical `864×1152` coordinate space (or a headroom-padded `3:4` logical canvas like `996×1328` without resampling part textures).
 3. Extracts facial micro-layers cleanly (separating sclera, iris, dual highlights, upper/lower lashes, crease, closed lids, mouth cavity/teeth/tongue/lips). **Avoid hardcoding blue-eye heuristics** (`b - r > 32` in legacy `scripts/process_rig.mjs` misses purple, red, green, or amber irises): match the character's dominant iris channel, clamp the sclera top edge strictly below the upper lash arch with 3-tap median smoothing (eliminates upward spikes and white pinholes inside thick lashes), and fill iris color behind separated highlights so Eye Jelly bounce leaves no holes.
 4. Crops every part with padding and commits via `createAtomicPackWriter(targetDir, packId, width, height)` to `public/characters/<id>/parts/<id>.png`, `avatar.png`, and `public/characters/<id>/rig.json` (`schema: 2` pixel-coordinate pivots, relative `./characters/<id>/parts/<id>.png` paths; set `"bust": false` for petite/flat-chested/loose-uniform designs so `resolveRigBust()` does not auto-estimate a chest warp).
-5. Writes `public/characters/<id>/LICENSE.md` **after** `writer.commit()` (since `commit()` atomically swaps the target directory), adds `src/characters/<id>/pack.json` with 5-language `i18n`, and verifies with `npm run check:packs`.
+5. Writes `public/characters/<id>/LICENSE.md` **after** `writer.commit()` (since `commit()` atomically swaps the target directory), adds `src/characters/<id>/pack.json` with 5-language `i18n`, and verifies with `pnpm run check:packs`.
 6. Inspect the actual final rear hair with the face hidden, then check the full restack, zoomed eyes and mouth, and live head motion. When re-splitting a group such as hair and clothing, verify the selected replacement again before overwriting a working pack.
 
 ## 5. Compatibility Checklist

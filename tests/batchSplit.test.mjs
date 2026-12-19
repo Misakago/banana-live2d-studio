@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -8,13 +9,28 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const TEST_FILE = path.join(ROOT_DIR, 'scripts', 'nb3-batch-split', 'test_batch_split.py');
 
 function findPython3() {
-  const candidates = [
+  const candidates = [];
+  if (existsSync(path.join(ROOT_DIR, '.venv'))) {
+    const venvPython = path.join(
+      ROOT_DIR,
+      '.venv',
+      process.platform === 'win32' ? 'Scripts' : 'bin',
+      process.platform === 'win32' ? 'python.exe' : 'python'
+    );
+    candidates.push(
+      { cmd: 'uv', prefixArgs: ['run', '--no-sync', 'python'] },
+      { cmd: venvPython, prefixArgs: [] }
+    );
+  }
+  candidates.push(
     { cmd: 'python3', prefixArgs: [] },
     { cmd: 'python', prefixArgs: [] },
     { cmd: 'py', prefixArgs: ['-3'] },
-  ];
+    { cmd: 'uv', prefixArgs: ['run', '--no-project', '--offline', 'python'] }
+  );
   for (const candidate of candidates) {
     const probe = spawnSync(candidate.cmd, [...candidate.prefixArgs, '--version'], {
+      cwd: ROOT_DIR,
       encoding: 'utf8',
     });
     if (probe.status === 0 && /Python 3\./.test(`${probe.stdout}\n${probe.stderr}`)) {

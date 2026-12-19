@@ -24,7 +24,7 @@ Workflow, PR issue-linking, and asset guidelines live in `.github/CONTRIBUTING.m
 - **Static-frame or forced `DPR=1` benchmarks**: misrepresent live deformation, mipmap sampling, and Retina pixel cost.
 
 ## Checks
-Run `npm run check:packs && npm test && npm run build` (plus `node scripts/check-perf-budget.mjs` for VRAM/dimension budget warnings; exits non-zero only on hard limits or broken textures).
+Run `pnpm run check:packs && pnpm test && pnpm run build` (plus `node scripts/check-perf-budget.mjs` for VRAM/dimension budget warnings; exits non-zero only on hard limits or broken textures).
 
 Motion gate for PRs that change motion or rendering (scripts in `scripts/qa/`, usage in each file header):
 - `node scripts/qa/check-physics.mjs` (Node only): fails on a >=5 % frequency/damping/amplitude shift between 60 and 144 Hz, instability at 30 Hz, or a channel moving before its driver. Run it with `--json > base.json` on the base commit, then with `--baseline base.json` on the branch.

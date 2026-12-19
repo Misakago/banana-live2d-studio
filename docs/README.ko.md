@@ -118,8 +118,8 @@
 **영역 피드백**에서 모델의 일부를 드래그해 의견을 남기고 복사하거나 다운로드할 수 있습니다. 의견과 이미지는 자동으로 전송되지 않습니다.
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 [Studio · Web](https://langcore-live2d-studio.togetherconsider.workers.dev/)
@@ -127,13 +127,13 @@ npm run dev
 외부 CDN 의존성 없는 완전 독립 정적 번들 빌드:
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 Cloudflare Workers Static Assets 배포:
 
 ```bash
-npm run deploy
+pnpm run deploy
 ```
 
 GitHub **Release** 게시 시 `.github/workflows/deploy.yml`이 자동 배포한다. Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.

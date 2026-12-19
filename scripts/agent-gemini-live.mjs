@@ -127,7 +127,7 @@ function printHelp() {
   console.log(`LangCore Live2D Studio — Gemini Live Example Bridge
 
 Usage:
-  GEMINI_API_KEY="<your-key>" npm run agent:gemini-live
+  GEMINI_API_KEY="<your-key>" pnpm run agent:gemini-live
 
 Environment variables:
   GEMINI_API_KEY       Required. Gemini API key (never hardcode or commit).
@@ -245,7 +245,7 @@ async function main() {
   const statusResp = await callBridge(bridgeUrl, 'GET', '/api/agent/status');
   if (!statusResp.ok || !statusResp.data?.connectedClients) {
     console.error(
-      `No Live2D client connected at ${bridgeUrl}. Start "npm run dev" and open Studio (or Desktop Pet) first.`
+      `No Live2D client connected at ${bridgeUrl}. Start "pnpm run dev" and open Studio (or Desktop Pet) first.`
     );
     process.exit(1);
   }

@@ -14,11 +14,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check:packs
-      - run: npm run test:pet
-      - run: npm run build
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:packs
+      - run: pnpm run test:pet
+      - run: pnpm run build

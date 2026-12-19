@@ -22,7 +22,7 @@ Use native RGBA transparent PNGs when available. Green-screen keying can erase g
 
 ## 3. Leftover dark lines in the eyes, or chopped blocks on sleeve or hair edges?
 
-Look at the boundary between the sclera and lashes on overlapping sheets. Open the affected layer in `public/characters/<your_pack>/parts/` (for example `eye_L_sclera.png` or `face_base.png`). Remove stray marks or repair the edge, keep the canvas size and save. Refresh the browser to check the result. For inspecting the six mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
+Look at the boundary between the sclera and lashes on overlapping sheets. Open the affected layer in `public/characters/<your_pack>/parts/` (for example `eye_L_sclera.png` or `face_base.png`). Remove stray marks or repair the edge, keep the canvas size and save. Refresh the browser to check the result. For inspecting the six mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `pnpm run texture-viewer` (local-only, never edits `rig.json`).
 
 ## 4. Which terms apply to my original character?
 
@@ -35,9 +35,9 @@ If the artwork, layered PNGs and rig data are all original and you own the right
 3. Keep the pack self-contained in `src/characters/<id>/` and `public/characters/<id>/`. Include five locales, a creator name and link, a portrait, the rig, all its textures and a `LICENSE.md` consistent with the [capsule terms](./ASSETS_LICENSE.md#character-capsule-promotion--角色胶囊宣传授权). Keep engine changes separate and avoid hard-coded character IDs.
 4. Run the checks locally.
    ```bash
-   npm run check:packs
-   npm test
-   npm run build
+   pnpm run check:packs
+   pnpm test
+   pnpm run build
    ```
 
 ## 6. The agent says layers are still missing before packing?
@@ -53,7 +53,7 @@ The split is unfinished. Find the missing file in this table and generate only t
 
 Each prompt file describes a whole pass and expects a head crop as its input. To get one layer by hand, attach the head crop, copy that layer's paragraph and ask for that layer only. Then paste the result back at the crop box. [§3.3](../.agents/skills/nb3-live2d-studio/references/nb3-part-decomposition.md#33-mouth-kit-and-closed-eyes-copyable-prompts) explains the crop, the canvas lock and the transparent background.
 
-With an API key, [batch_split.py](../scripts/nb3-batch-split/README.en.md) generates and aligns everything in the first three rows. `npm run check:packs` needs [Node.js](https://nodejs.org/).
+With an API key, [batch_split.py](../scripts/nb3-batch-split/README.en.md) generates and aligns everything in the first three rows. `pnpm run check:packs` needs [Node.js](https://nodejs.org/).
 
 ---
 

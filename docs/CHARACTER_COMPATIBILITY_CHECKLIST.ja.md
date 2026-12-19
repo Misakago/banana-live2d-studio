@@ -28,5 +28,5 @@
 
 ## 5. 検証
 
-- [ ] `npm run check:packs`、`npm test`、`npm run build` がすべて通過する。
+- [ ] `pnpm run check:packs`、`pnpm test`、`pnpm run build` がすべて通過する。
 - [ ] ニュートラル姿勢、頭部の最大回転・傾き、まばたきと口形、腕の揺れ、衣装と尻尾の物理、アクセサリー着脱、モバイル表示の上部余白を目視確認した。

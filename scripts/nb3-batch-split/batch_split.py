@@ -1,7 +1,7 @@
 """Batch-split anime character art into Live2D starter parts with Nano Banana 3.
 
 Usage:
-    python batch_split.py <image or folder> <out_dir> [--workers 8] [--only name1,name2] [--exclude word1,word2]
+    uv run scripts/nb3-batch-split/batch_split.py <image or folder> <out_dir> [--workers 8] [--only name1,name2] [--exclude word1,word2]
 
 Template (see .agents/skills/nb3-live2d-studio/references/nb3-batch-split-template.md). Per image, 4 calls:
     P1 body   (whole image)          -> back hair / body / arms+props / head / headwear
@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 try:
     import numpy as np
     from PIL import Image, ImageDraw
-except ModuleNotFoundError as _img_err:  # allow --help / collect() before installing requirements.txt
+except ModuleNotFoundError as _img_err:  # allow --help / collect() before running uv sync
     np = None
     Image = None
     ImageDraw = None
@@ -132,7 +132,7 @@ def read_layer(source, index):
 def _require_imaging_deps():
     if _MISSING_IMG_DEP is not None:
         raise ModuleNotFoundError(
-            f"{_MISSING_IMG_DEP}. Install scripts/nb3-batch-split/requirements.txt first."
+            f"{_MISSING_IMG_DEP}. Run 'uv sync' (or invoke via 'uv run scripts/nb3-batch-split/batch_split.py ...') first."
         ) from _MISSING_IMG_DEP
 
 
@@ -859,7 +859,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     if _MISSING_IMG_DEP is not None:
-        sys.exit(f"Missing dependency: {_MISSING_IMG_DEP}. Install scripts/nb3-batch-split/requirements.txt first.")
+        sys.exit(f"Missing dependency: {_MISSING_IMG_DEP}. Run 'uv sync' (or invoke via 'uv run scripts/nb3-batch-split/batch_split.py ...') first.")
     chars, out_root = args.chars, args.out_root
     if not chars.exists():
         sys.exit(f"Input path not found: {chars}")

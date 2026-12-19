@@ -12,12 +12,12 @@ The bridge is **TTS-agnostic** and **character-pack-agnostic**: bring any TTS pr
 - **WebSocket**: `ws://127.0.0.1:5173/ws/agent-driver?role=studio|pet`
 - **HTTP Control API**: `http://127.0.0.1:5173/api/agent/*`
 - **Frontend Runtime**: `src/engine/agentDriver.ts` + pure timeline math `src/engine/agentTimeline.ts`
-- **Zero-Dependency MCP Wrapper**: `scripts/agent-mcp-server.mjs` (`npm run mcp:agent`)
+- **Zero-Dependency MCP Wrapper**: `scripts/agent-mcp-server.mjs` (`pnpm run mcp:agent`)
 
 ### Security Model (Local-First)
 
 Because Vite dev binds `host: true` by default, the Agent Driver bridge **strictly enforces loopback access** (`127.0.0.1`, `::1`, `localhost` + `Host` + `Origin` validation) and returns `403` for non-local requests.
-- To explicitly allow LAN clients on a trusted private network, launch dev with `AGENT_DRIVER_ALLOW_LAN=1 npm run dev`.
+- To explicitly allow LAN clients on a trusted private network, launch dev with `AGENT_DRIVER_ALLOW_LAN=1 pnpm run dev`.
 - Export uploads (`POST /api/agent/upload-export`) are confined inside `exports/` with a `.webm` allowlist, symlink escape checks, and a 128 MB cap.
 - Local audio streaming (`GET /api/agent/audio/*`) is confined inside `exports/audio/` with a `.wav`/`.mp3`/`.ogg`/`.webm` allowlist and supports HTTP `Range` requests.
 
@@ -25,7 +25,7 @@ Because Vite dev binds `host: true` by default, the Agent Driver bridge **strict
 
 ## HTTP API Quick Start
 
-Start the dev server (`npm run dev`) and open `http://127.0.0.1:5173/` (or launch Desktop Pet).
+Start the dev server (`pnpm run dev`) and open `http://127.0.0.1:5173/` (or launch Desktop Pet).
 
 ### 1. Discover Connected Clients & Capabilities
 
@@ -116,11 +116,11 @@ Exposed MCP tools:
 
 The bridge stays completely **TTS-agnostic** and **provider-agnostic**. Below are two tested recipes for wiring real-time voice models (such as Gemini Live / Gemini Native TTS, or any OpenAI-compatible TTS) via environment variables — never commit API keys or hardcode character/prop IDs.
 
-### Pattern A — Full-Duplex Live Voice + Function Calling (`npm run agent:gemini-live`)
+### Pattern A — Full-Duplex Live Voice + Function Calling (`pnpm run agent:gemini-live`)
 
 Use a single bidirectional WebSocket (`BidiGenerateContent`) so the model autonomously calls `control_avatar` (updating expression/props via `POST /api/agent/state`) and streams 24 kHz native audio + live transcription directly into `POST /api/agent/perform` (with `/stop` mapped to `POST /api/agent/interrupt`).
 
-1. Start Studio (`npm run dev`), open `http://127.0.0.1:5173/`, and click the canvas once to unlock browser audio autoplay.
+1. Start Studio (`pnpm run dev`), open `http://127.0.0.1:5173/`, and click the canvas once to unlock browser audio autoplay.
 2. Launch the included zero-hardcoding example client (`scripts/agent-gemini-live.mjs`):
 
 ```bash
@@ -131,7 +131,7 @@ export GEMINI_API_KEY="<your-api-key>"
 # export GEMINI_VOICE="Aoede"
 # export AGENT_SYSTEM_PROMPT="Custom persona instructions..."
 
-npm run agent:gemini-live
+pnpm run agent:gemini-live
 ```
 
 How the loop works:

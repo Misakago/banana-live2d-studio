@@ -52,7 +52,7 @@ body:
       label: Where / 运行方式
       options:
         - Live demo (workers.dev)
-        - Local `npm run dev`
+        - Local `pnpm run dev`
         - Local build / self-deployed
     validations:
       required: true
