@@ -597,5 +597,37 @@
       "ja": "ジンジン・ミニクジラメイド（48レイヤー）",
       "ko": "징징 · SD 고래 메이드 (48개 레이어)"
     }
+  },
+  {
+    "id": "bv1obuezcegp",
+    "platform": "bilibili",
+    "cover": "bv1obuezcegp-link.svg",
+    "coverRatio": 1.7777777777777777,
+    "href": "https://www.bilibili.com/video/BV1obUezcEGp/",
+    "author": "AlwaysAhhhhh",
+    "date": "2026-12-18",
+    "title": {
+      "zh-CN": "做皮套最简单的一集 · GPT 龙娘",
+      "zh-TW": "做皮套最簡單的一集 · GPT 龍娘",
+      "en": "An Easy Live2D Rig · GPT Dragon Girl",
+      "ja": "かんたん Live2D 制作 · GPT の竜娘",
+      "ko": "쉬운 Live2D 모델 제작 · GPT 용 소녀"
+    }
+  },
+  {
+    "id": "bv1qvuazeee3",
+    "platform": "bilibili",
+    "cover": "bv1qvuazeee3-reference.svg",
+    "coverRatio": 1.7777777777777777,
+    "href": "https://www.bilibili.com/video/BV1QvUazEEE3/",
+    "author": "会飞的萌新6",
+    "date": "2026-12-18",
+    "title": {
+      "zh-CN": "相关参考 · Gemini 模型展示",
+      "zh-TW": "相關參考 · Gemini 模型展示",
+      "en": "Related Reference · Gemini Model Showcase",
+      "ja": "関連資料 · Gemini モデル紹介",
+      "ko": "관련 참고 · Gemini 모델 쇼케이스"
+    }
   }
 ]
