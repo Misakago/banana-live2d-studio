@@ -143,7 +143,7 @@ GitHub **Release** 게시 시 `.github/workflows/deploy.yml`이 자동 배포한
 
 Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2가 메시를 변형하고 MediaPipe가 52개 표정 신호를 로컬에서 추적합니다.
 
-[Agent Skill](../.agents/skills/nb3-live2d-studio/SKILL.md) · [신규 캐릭터 호환 체크리스트](./CHARACTER_COMPATIBILITY_CHECKLIST.ko.md) · [FAQ](./FAQ_REMAKE.md) · [리깅 가이드](./LIVE2D_BEST_PRACTICES.ko.md) · [Head turns](./FACE_TURN.en.md) · [WebGL2](../src/engine/webglRenderer.ts) · [Physics3](../src/engine/physics.ts)
+[Agent Skill](../.agents/skills/nb3-live2d-studio/SKILL.md) · [신규 캐릭터 호환 체크리스트](./CHARACTER_COMPATIBILITY_CHECKLIST.ko.md) · [FAQ](./FAQ_REMAKE.md) · [리깅 가이드](./LIVE2D_BEST_PRACTICES.ko.md) · [Head turns](./FACE_TURN.en.md) · [WebGL2](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts) · [Physics3](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/physics.ts)
 
 ### [4단계 레이어 분리](../scripts/nb3-batch-split/README.md)
 
@@ -159,9 +159,9 @@ Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2
 <summary>주요 기능</summary>
 
 - **Nano Banana 3 47파츠 정밀 분해**: 한쪽 눈당 7레이어 젤리 눈동자(스텐실 흰자 마스크, 홍채, 이중 하이라이트, 별빛 눈동자, 상/하 속눈썹, 쌍꺼풀, 미소 감은 눈), 6레이어 AIUEO + VBridger 입 구조, 귀 분리 얼굴 베이스 + 역/정 시차 귀·코, 다층 헤어, 발광 사이버 고양이 귀, 독립 양팔, 플리츠 스커트 및 리본.
-- **Zero-SDK WebGL2 2.5D 엔진** (`src/engine/`): 비공개 Cubism SDK 없이 4×4 큐빅 베지어 서피스 FFD, 1D 베지어 패스 변형, 통합 `Body → Neck → Head` 순기구학(목 어긋남 방지), 그리고 애니메이션 특유의 **앞머리 투과 눈썹·속눈썹 및 동적 앞머리 그림자**를 구현했습니다.
-- **Physics3 연동 다단 진자 물리** (`src/engine/physics.ts`): 앞머리, 3단 옆머리/뒷머리, 바보털, 고양이 귀, 2D 눈동자 젤리, 속눈썹 미세 떨림, 스커트 및 리본을 10개의 연동 진자 체인으로 자연스럽게 구동합니다.
-- **100% 로컬 프라이버시 페이스트래킹** (`src/engine/faceTracker.ts`): 로컬 번들 MediaPipe Face Landmarker (ARKit 52) + 채널별 One-Euro 적응형 필터 + 마이크 음성 립싱크 + 원본 카메라 화면을 숨기고 랜드마크 포인트만 표시하는 **프라이버시 모드**(기본 활성화) 지원.
+- **Zero-SDK WebGL2 2.5D 엔진** ([`banana-live2d-player`](https://github.com/banana-live2d/banana-live2d-player)): 비공개 Cubism SDK 없이 4×4 큐빅 베지어 서피스 FFD, 1D 베지어 패스 변형, 통합 `Body → Neck → Head` 순기구학(목 어긋남 방지), 그리고 애니메이션 특유의 **앞머리 투과 눈썹·속눈썹 및 동적 앞머리 그림자**를 구현했습니다.
+- **Physics3 연동 다단 진자 물리** ([`physics.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/physics.ts)): 앞머리, 3단 옆머리/뒷머리, 바보털, 고양이 귀, 2D 눈동자 젤리, 속눈썹 미세 떨림, 스커트 및 리본을 10개의 연동 진자 체인으로 자연스럽게 구동합니다.
+- **100% 로컬 프라이버시 페이스트래킹** ([`faceTracker.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/faceTracker.ts)): 로컬 번들 MediaPipe Face Landmarker (ARKit 52) + 채널별 One-Euro 적응형 필터 + 마이크 음성 립싱크 + 원본 카메라 화면을 숨기고 랜드마크 포인트만 표시하는 **프라이버시 모드**(기본 활성화) 지원.
 - **데스크톱 & 모바일 반응형 + 5개 언어 UI**: Material Design 3 + Apple HIG 글래스모피즘 UI, **简体中文 / 繁體中文 / English / 日本語 / 한국어** 전환, 라이트/다크 테마, 모바일 멀티터치 핀치 줌/팬/시선 추적 지원.
 - **재사용 가능한 Agent Skill 포함**: 전체 제작 워크플로우가 [`.agents/skills/nb3-live2d-studio/SKILL.md`](../.agents/skills/nb3-live2d-studio/SKILL.md)에 패키징되어 있어 AI 에이전트가 새 캐릭터에도 그대로 재현할 수 있습니다.
 

@@ -29,11 +29,11 @@ Studio uses TypeScript and WebGL2 without a Cubism SDK dependency. The table lin
 
 | Technique | Reference | Implementation |
 |---|---|---|
-| 2.5D character rendering | Inochi2D, Inox2D and `@ikijs/engine` | [WebGL2 renderer](../src/engine/webglRenderer.ts) draws the rig’s textured meshes in order. |
-| Surface and path deformation | Warp and path deformers | [Bézier warps](../src/engine/bezierWarp.ts) use cubic surfaces for broad areas and curves for details such as lashes, brows and lips. |
-| Clipping | Clipping IDs and dynamic masks | The [renderer](../src/engine/webglRenderer.ts) uses the stencil buffer to confine eye and mouth details to their masks. |
-| Secondary motion | Physics3 pendulums | [Physics](../src/engine/physics.ts) runs coupled `MultiPendulumChain` pendulums (hair, eye highlights, lash tips, skirts, ribbons, optional tail) plus a 2D bust spring. |
-| Face tracking | ARKit blendshapes and One Euro filtering | The [face tracker](../src/engine/faceTracker.ts) maps MediaPipe signals to rig parameters. [Audio lip sync](../src/engine/audioLipSync.ts) can drive the mouth from sound. |
+| 2.5D character rendering | Inochi2D, Inox2D and `@ikijs/engine` | [WebGL2 renderer](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts) draws the rig’s textured meshes in order. |
+| Surface and path deformation | Warp and path deformers | [Bézier warps](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/bezierWarp.ts) use cubic surfaces for broad areas and curves for details such as lashes, brows and lips. |
+| Clipping | Clipping IDs and dynamic masks | The [renderer](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts) uses the stencil buffer to confine eye and mouth details to their masks. |
+| Secondary motion | Physics3 pendulums | [Physics](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/physics.ts) runs coupled `MultiPendulumChain` pendulums (hair, eye highlights, lash tips, skirts, ribbons, optional tail) plus a 2D bust spring. |
+| Face tracking | ARKit blendshapes and One Euro filtering | The [face tracker](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/faceTracker.ts) maps MediaPipe signals to rig parameters. [Audio lip sync](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/audioLipSync.ts) can drive the mouth from sound. |
 
 For a quick review, compare the neutral pose with turns in both directions. Blink, open the mouth and tilt the torso at each angle. Check the neck seam, hair roots, far eye and edges of the mouth before tuning motion.
 

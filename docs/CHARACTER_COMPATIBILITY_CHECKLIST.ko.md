@@ -7,12 +7,12 @@
 ## 1. `rig.json` 데이터 계약
 
 - [ ] `"schema": 2`, 논리 캔버스 크기, 픽셀 기준 `pivot`/`bounds`, 상대 PNG 경로(저장소 내장 팩은 `./characters/<id>/parts/<part>.png`, 독립 `?pkg=` 팩은 `./parts/<part>.png`)를 선언했습니다.
-- [ ] 선택 기능은 엔진 추측에 맡기지 않고 `rig.json`에 명시했습니다(지원 필드는 [`parseRig.ts`](../src/characters/parseRig.ts)와 [`types.ts`](../src/characters/types.ts) 참고).
+- [ ] 선택 기능은 엔진 추측에 맡기지 않고 `rig.json`에 명시했습니다(지원 필드는 [`parseRig.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/characters/parseRig.ts)와 [`types.ts`](../src/characters/types.ts) 참고).
 - [ ] 참조한 모든 파츠 PNG가 실제로 존재하며, 네이티브 투명 RGBA(불투명 배경이나 가짜 체커보드 없음)이고 논리 캔버스 좌표와 일치합니다.
 
 ## 2. 파츠 역할과 그룹
 
-- [ ] [`partRole.ts`](../src/engine/partRole.ts)의 표준 역할 이름을 사용하며 구형 호환 별칭에 의존하지 않습니다(일반 동물 귀는 `head_fin_*`, LED 발광이 필요할 때만 `cat_ear_*`).
+- [ ] [`rigRoles.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/rigRoles.ts)의 표준 역할 이름을 사용하며 구형 호환 별칭에 의존하지 않습니다(일반 동물 귀는 `head_fin_*`, LED 발광이 필요할 때만 `cat_ear_*`).
 - [ ] 각 파츠의 `group`을 의도에 맞게 지정하고 [`outfitAccessories.ts`](../src/characters/outfitAccessories.ts)를 확인해 탈착형 의상 소품과 신체 파츠가 섞이지 않도록 했습니다.
 
 ## 3. 팩 메타데이터와 라이선스

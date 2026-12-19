@@ -7,12 +7,12 @@
 ## 1. `rig.json` のデータ契約
 
 - [ ] `"schema": 2`、論理キャンバス寸法、ピクセル座標の `pivot` / `bounds`、相対 PNG パス（リポジトリ同梱は `./characters/<id>/parts/<part>.png`、独立 `?pkg=` パックは `./parts/<part>.png`）を宣言している。
-- [ ] オプション機能はエンジンの推測に任せず `rig.json` で明示している（対応フィールドは [`parseRig.ts`](../src/characters/parseRig.ts) と [`types.ts`](../src/characters/types.ts) を参照）。
+- [ ] オプション機能はエンジンの推測に任せず `rig.json` で明示している（対応フィールドは [`parseRig.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/characters/parseRig.ts) と [`types.ts`](../src/characters/types.ts) を参照）。
 - [ ] 参照するすべてのパーツ PNG が実在し、ネイティブ透過 RGBA（不透明背景や擬似市松模様なし）で、論理キャンバスと座標が一致している。
 
 ## 2. パーツロールとグループ
 
-- [ ] [`partRole.ts`](../src/engine/partRole.ts) の標準ロール名を使い、旧互換エイリアスに依存していない（通常の獣耳は `head_fin_*`、LED 発光させたい場合のみ `cat_ear_*`）。
+- [ ] [`rigRoles.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/rigRoles.ts) の標準ロール名を使い、旧互換エイリアスに依存していない（通常の獣耳は `head_fin_*`、LED 発光させたい場合のみ `cat_ear_*`）。
 - [ ] 各パーツの `group` を意図どおりに設定し、[`outfitAccessories.ts`](../src/characters/outfitAccessories.ts) を確認して着脱できる衣装小物と身体パーツが混ざらないようにしている。
 
 ## 3. パックのメタデータとライセンス

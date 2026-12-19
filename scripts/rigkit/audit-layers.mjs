@@ -417,7 +417,7 @@ export function auditRigDirectory(rigDir, opts = {}) {
       warnings.push({
         code: 'PROP_HAT_SUBSTRING',
         partId,
-        message: `Prop "${partId}" contains non-word-boundary "hat" substring (matches PROP_HEAD in partRole.ts); rename or set explicit "attach"`,
+        message: `Prop "${partId}" contains non-word-boundary "hat" substring (matches PROP_HEAD in banana-live2d-player's rigRoles.ts); rename or set explicit "attach"`,
       });
     }
 

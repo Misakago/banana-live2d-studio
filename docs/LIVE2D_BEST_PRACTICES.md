@@ -27,9 +27,9 @@
 | 模块 | 业界开源参考方案 | 本工程实现 |
 |---|---|---|
 | **开源 2.5D 傀儡架构参考** | **Inochi2D / Inox2D** (Rust + WASM + WebGL2)、`@ikijs/engine` | 自研零闭源依赖 **TypeScript + WebGL2** 引擎（无 Cubism 商业授权限制） |
-| **曲面与路径变形数学** | Live2D Warp Deformer（Bernstein 多项式曲面 FFD）& Path Deformer | `src/engine/bezierWarp.ts`：4×4 **三次贝塞尔曲面变形器**（脸颊鼓腮、下颌微张、后发 S 波）+ 1D **三次贝塞尔路径变形器**（睫毛/眉毛/嘴唇） |
+| **曲面与路径变形数学** | Live2D Warp Deformer（Bernstein 多项式曲面 FFD）& Path Deformer | [`bezierWarp.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/bezierWarp.ts)：4×4 **三次贝塞尔曲面变形器**（脸颊鼓腮、下颌微张、后发 S 波）+ 1D **三次贝塞尔路径变形器**（睫毛/眉毛/嘴唇） |
 | **硬件裁剪蒙版** | Live2D Clipping ID / Inochi2D Dynamic Masking | WebGL2 **Hardware Stencil Buffer**（眼白裁剪虹膜与高光、口腔内壁裁剪牙齿与舌头） |
-| **多段摆锤物理** | Live2D Cubism **Physics3**（多级联摆锤 ODE） | [`physics.ts`](../src/engine/physics.ts)：`MultiPendulumChain` 耦合摆锤（发丝、果冻眼高光、睫毛、裙摆、飘带、呆毛、可选尾摆）与 2D 胸部弹簧 |
+| **多段摆锤物理** | Live2D Cubism **Physics3**（多级联摆锤 ODE） | [`physics.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/physics.ts)：`MultiPendulumChain` 耦合摆锤（发丝、果冻眼高光、睫毛、裙摆、飘带、呆毛、可选尾摆）与 2D 胸部弹簧 |
 | **实时高精度面捕** | **VBridger** ARKit 52 + **One-Euro Filter**（CHI 2012 自适应低通滤波） | MediaPipe Face Landmarker（GPU Delegate）52 项 Blendshape + 逐通道 **One-Euro Filter**（静止零抖动、急转零延迟）+ 麦克风音频口型 |
 
 ---

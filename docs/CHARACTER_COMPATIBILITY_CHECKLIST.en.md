@@ -7,12 +7,12 @@ Run through this checklist before shipping a new character pack. Linked source f
 ## 1. `rig.json` contract
 
 - [ ] Set `"schema": 2`, logical canvas size, pixel-space `pivot`/`bounds`, and relative PNG paths (`./characters/<id>/parts/<part>.png` in-repo, `./parts/<part>.png` for standalone `?pkg=` packs).
-- [ ] Declare optional capabilities explicitly in `rig.json` instead of relying on engine fallbacks—see [`parseRig.ts`](../src/characters/parseRig.ts) and [`types.ts`](../src/characters/types.ts) for supported fields.
+- [ ] Declare optional capabilities explicitly in `rig.json` instead of relying on engine fallbacks—see [`parseRig.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/characters/parseRig.ts) and [`types.ts`](../src/characters/types.ts) for supported fields.
 - [ ] Every referenced part PNG exists, uses native RGBA transparency (no matte background or painted checkerboard), and aligns with the rig's logical canvas.
 
 ## 2. Part roles and groups
 
-- [ ] Use canonical role names from [`partRole.ts`](../src/engine/partRole.ts), not legacy compatibility aliases (use `head_fin_*` for organic ears; reserve `cat_ear_*` for LED-lit ears).
+- [ ] Use canonical role names from [`rigRoles.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/rigRoles.ts), not legacy compatibility aliases (use `head_fin_*` for organic ears; reserve `cat_ear_*` for LED-lit ears).
 - [ ] Set each part's `group` deliberately and check [`outfitAccessories.ts`](../src/characters/outfitAccessories.ts) so toggleable outfit items stay separate from core anatomy.
 
 ## 3. Pack metadata and licensing

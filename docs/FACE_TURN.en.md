@@ -2,7 +2,7 @@
 
 [简体中文](./FACE_TURN.md) · **English**
 
-This page explains how the engine makes head turns and pitches read as a head with volume rather than flat layers sliding over each other. The code is in [`src/engine/webglRenderer.ts`](../src/engine/webglRenderer.ts); it first landed in [#253](https://github.com/Misakago/langcore-live2d-studio/pull/253).
+This page explains how the engine makes head turns and pitches read as a head with volume rather than flat layers sliding over each other. The code is in [`banana-live2d-player`'s `src/engine/webglRenderer.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts); it first landed in [#253](https://github.com/Misakago/langcore-live2d-studio/pull/253).
 
 ## The problem
 
@@ -71,7 +71,7 @@ At a 30° turn, measured at an intermediate version of this work (V5.1, commit 1
 
 At a 15° turn the eye spacing is 0.86 (reference 0.85; an earlier version of the projection gave 0.95). Over a 5×5 turn × pitch grid, the eye line is within 0.66° of the reference on average; the earlier rigid-ball coupling was 3.29° off. The legacy layer offsets were not measured the same way.
 
-Comparison video: [`docs/yuhe-head-comparison.mp4`](./yuhe-head-comparison.mp4).
+Comparison preview: [`docs/yuhe-head-comparison.webp`](./yuhe-head-comparison.webp).
 
 ## Turning it on for another character
 

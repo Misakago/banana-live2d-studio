@@ -2,7 +2,7 @@
  * Speech playback engine (pluggable provider)
  *
  * - `browser`: the built-in Web Speech API. Zero setup, no key, but no audio stream, so
- *   visemes come from the text timeline in `viseme.ts` and are realigned by `boundary` events.
+ *   visemes come from the text timeline in banana-live2d-player's `viseme.ts` and are realigned by `boundary` events.
  * - `cloud`: an OpenAI-compatible `/audio/speech` endpoint. Real audio lets the timeline scale
  *   to the actual duration and the AnalyserNode loudness envelope gives the most accurate mouth.
  *
