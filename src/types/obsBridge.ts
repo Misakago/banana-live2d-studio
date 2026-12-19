@@ -285,12 +285,14 @@ export interface BuildObsUrlInput {
   origin: string;
   pathname: string;
   characterId: string;
+  characterPackageSpec?: string;
   lockView?: boolean;
   view?: ObsFramingView;
 }
 
 /**
  * Builds the transparent OBS Browser Source URL.
+ * Remote characters also carry their package spec so a standalone source can load the rig.
  * - Default (`lockView` omitted / false) -> `?obs=1&char=<id>` (controlled live by Studio Follow/Lock View)
  * - Explicit `lockView: true` with `view` -> `?obs=1&char=<id>&lockView=1&zoom=...&panX=...&panY=...`
  */
@@ -300,6 +302,9 @@ export function buildObsTransparentUrl(input: BuildObsUrlInput): string {
   params.set('obs', '1');
   if (input.characterId) {
     params.set('char', input.characterId);
+    if (input.characterPackageSpec) {
+      params.set('pkg', input.characterPackageSpec);
+    }
   }
   if (input.lockView && input.view) {
     params.set('lockView', '1');

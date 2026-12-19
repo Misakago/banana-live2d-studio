@@ -3917,14 +3917,16 @@ export function App() {
     !holoCardOpen &&
     !mobileFeedback;
 
+  const activeCharacterRepoSpec = activePack.remoteSource?.repoSpec;
   const handleCopyObsUrl = useCallback(() => {
     const obsUrl = buildObsTransparentUrl({
       origin: window.location.origin,
       pathname: window.location.pathname,
       characterId: activePack.id,
+      characterPackageSpec: activeCharacterRepoSpec,
     });
     void copyStudioLink(obsUrl, t.copyObsUrl, t.toastObsUrlCopied);
-  }, [copyStudioLink, t.copyObsUrl, t.toastObsUrlCopied, activePack.id]);
+  }, [copyStudioLink, t.copyObsUrl, t.toastObsUrlCopied, activePack.id, activeCharacterRepoSpec]);
 
   // Probe & subscribe to the local Vite iPhone UDP -> SSE bridge (gracefully skipped on static hosts)
   const shouldProbeBridge = isObsMode || effectiveTrackingSource === 'iphone' || isLocalBridgeHost();

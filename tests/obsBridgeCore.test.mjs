@@ -454,6 +454,22 @@ test('resolveObsViewLock and buildObsTransparentUrl support live follow & explic
   assert.equal(resolveObsViewLock(new URL(lockedUrl).search), true);
 });
 
+test('buildObsTransparentUrl preserves only the active remote character package and its ref', async () => {
+  const { buildObsTransparentUrl } = await import('../src/types/obsBridge.ts');
+  const base = { origin: 'https://studio.example', pathname: '/studio/' };
+  const bundled = buildObsTransparentUrl({ ...base, characterId: 'langcore' });
+  assert.equal(bundled, 'https://studio.example/studio/?obs=1&char=langcore');
+
+  for (const spec of ['artist/studio-pack', 'artist/studio-pack@94f8ff9d197bdbcb93918ade067b876f0ce4b983']) {
+    const characterId = `gh:${spec}:second-character`;
+    const url = new URL(buildObsTransparentUrl({ ...base, characterId, characterPackageSpec: spec }));
+    assert.equal(url.pathname, '/studio/');
+    assert.deepEqual([...url.searchParams.entries()], [
+      ['obs', '1'], ['char', characterId], ['pkg', spec],
+    ]);
+  }
+});
+
 test('resolveObsDriverTier follows 4-tier priority (studio -> iphone -> explicit -> idle)', async () => {
   const { resolveObsDriverTier } = await import('../src/types/obsBridge.ts');
 
