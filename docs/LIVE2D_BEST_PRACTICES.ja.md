@@ -29,11 +29,11 @@ Studio は Cubism SDK を使わず TypeScript + WebGL2 で動作します。
 
 | 技術 | 参照概念 | 実装 |
 |---|---|---|
-| **2.5D 描画** | Inochi2D / Inox2D / `@ikijs/engine` | [`webglRenderer.ts`](../src/engine/webglRenderer.ts) がメッシュを順に描画します。 |
-| **曲面・パス変形** | Warp / Path Deformer | [`bezierWarp.ts`](../src/engine/bezierWarp.ts) が 4×4 曲面（頬・顎・後ろ髪）と 1D カーブ（まつ毛・眉・唇）を計算します。 |
-| **クリッピング** | Clipping ID / Dynamic Masking | [`webglRenderer.ts`](../src/engine/webglRenderer.ts) がステンシルバッファで目と口の内側を切り抜きます。 |
-| **二次モーション** | Physics3 振り子 | [`physics.ts`](../src/engine/physics.ts) が `MultiPendulumChain`（髪・瞳ハイライト・まつ毛・スカート・リボン・任意の尻尾）と 2D バストスプリングを駆動します。 |
-| **顔追跡・リップシンク** | ARKit Blendshapes + One-Euro Filter | [`faceTracker.ts`](../src/engine/faceTracker.ts) が MediaPipe 信号を変換し、[`audioLipSync.ts`](../src/engine/audioLipSync.ts) が音声から口を動かします。 |
+| **2.5D 描画** | Inochi2D / Inox2D / `@ikijs/engine` | [`webglRenderer.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts) がメッシュを順に描画します。 |
+| **曲面・パス変形** | Warp / Path Deformer | [`bezierWarp.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/bezierWarp.ts) が 4×4 曲面（頬・顎・後ろ髪）と 1D カーブ（まつ毛・眉・唇）を計算します。 |
+| **クリッピング** | Clipping ID / Dynamic Masking | [`webglRenderer.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts) がステンシルバッファで目と口の内側を切り抜きます。 |
+| **二次モーション** | Physics3 振り子 | [`physics.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/physics.ts) が `MultiPendulumChain`（髪・瞳ハイライト・まつ毛・スカート・リボン・任意の尻尾）と 2D バストスプリングを駆動します。 |
+| **顔追跡・リップシンク** | ARKit Blendshapes + One-Euro Filter | [`faceTracker.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/faceTracker.ts) が MediaPipe 信号を変換し、[`audioLipSync.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/audioLipSync.ts) が音声から口を動かします。 |
 
 簡易チェックでは、ニュートラル姿勢と左右の振り向きを並べ、各角度でまばたき・開口・体傾きを試します。揺れを調整する前に、首の継ぎ目・髪の根元・奥側の目・口角の欠けを潰しておきます。
 
@@ -41,7 +41,7 @@ Studio は Cubism SDK を使わず TypeScript + WebGL2 で動作します。
 
 ## 3. データ駆動 9 軸頭部（`head9Axis`）スキーマ（任意）
 
-`rig.json` でデータ駆動の 3×3 頭部ワープ格子、角度連動の不透明度フェード、ヨー角による描画順シフトを有効にできます。未設定のリグは標準の 3 軸パスで動き、**パラメータ → 頭部**の 9 軸トグルはキャラ切替後も設定を維持しつつ非対応リグでは 3 軸フォールバックを表示します。厳密なバリデーション規則は [`parseRig.ts`](../src/characters/parseRig.ts) と [`head9Axis.ts`](../src/engine/head9Axis.ts) を参照してください。
+`rig.json` でデータ駆動の 3×3 頭部ワープ格子、角度連動の不透明度フェード、ヨー角による描画順シフトを有効にできます。未設定のリグは標準の 3 軸パスで動き、**パラメータ → 頭部**の 9 軸トグルはキャラ切替後も設定を維持しつつ非対応リグでは 3 軸フォールバックを表示します。厳密なバリデーション規則は [`parseRig.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/characters/parseRig.ts) と [`head9Axis.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/head9Axis.ts) を参照してください。
 
 ### ルート `head9Axis`
 

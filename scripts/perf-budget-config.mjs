@@ -22,7 +22,7 @@ export const PACK_VRAM_HARD_BYTES = 128 * MiB;
 
 /**
  * Advisory warning threshold for the sum of the top-2 packs' mipmapped VRAM,
- * matching `MAX_RIG_CACHE = 2` in `src/engine/webglRenderer.ts`.
+ * matching `MAX_RIG_CACHE = 2` in `banana-live2d-player`'s `webglRenderer.ts`.
  */
 export const TOP2_VRAM_WARN_BYTES = 160 * MiB;
 

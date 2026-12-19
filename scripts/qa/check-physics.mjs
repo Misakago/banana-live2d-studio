@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Physics conformance gate for src/engine/physics.ts (Node only, no browser, no character pack).
+// Physics conformance gate for banana-live2d-player's physics.ts (Node only, no browser, no character pack).
 //   node scripts/qa/check-physics.mjs [--json] [--root <repo>] [--baseline <base.json>] [--tol 5]
 // Steps head/body inputs at 30/60/120/144/240 Hz and drives a 30 Hz sample-and-hold tracker at 60/144/240 Hz.
 // Fails (exit 1) when, per channel, frequency, damping ratio, step amplitude or held-tracker RMS shifts by
 // >= tol % between 60 and 144 Hz, when a channel is unstable at 30 Hz, or when it moves before its driver.
 // --baseline: failures already present in a JSON report from the base commit are reported as known, not failed.
-// --root: check another checkout's src/engine (for example the PR base worktree). Exit 2 = usage error.
+// --root: check another checkout's physics implementation (for example the PR base worktree). Exit 2 = usage error.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

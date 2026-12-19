@@ -7,12 +7,12 @@
 ## 1. `rig.json` 数据契约
 
 - [ ] 声明 `"schema": 2`、画布尺寸、像素坐标 `pivot`/`bounds` 和相对路径（仓内包用 `./characters/<id>/parts/<part>.png`，独立 `?pkg=` 包用 `./parts/<part>.png`）。
-- [ ] 在 `rig.json` 中显式声明可选能力，不依赖引擎默认猜测——可用字段见 [`parseRig.ts`](../src/characters/parseRig.ts) 与 [`types.ts`](../src/characters/types.ts)。
+- [ ] 在 `rig.json` 中显式声明可选能力，不依赖引擎默认猜测——可用字段见 [`parseRig.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/characters/parseRig.ts) 与 [`types.ts`](../src/characters/types.ts)。
 - [ ] 所有引用的部件 PNG 均真实存在，为原生透明 RGBA（无实底色或伪棋盘格），并与逻辑画布坐标对齐。
 
 ## 2. 部位角色与分组
 
-- [ ] 使用 [`partRole.ts`](../src/engine/partRole.ts) 定义的标准角色名，不依赖旧兼容别名（有机兽耳用 `head_fin_*`，仅需 LED 发光时才用 `cat_ear_*`）。
+- [ ] 使用 [`rigRoles.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/rigRoles.ts) 定义的标准角色名，不依赖旧兼容别名（有机兽耳用 `head_fin_*`，仅需 LED 发光时才用 `cat_ear_*`）。
 - [ ] 按语义设置 `group`，并对照 [`outfitAccessories.ts`](../src/characters/outfitAccessories.ts) 区分可脱卸穿搭饰品与身体固有部位。
 
 ## 3. 角色包元数据与授权

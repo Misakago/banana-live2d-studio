@@ -257,7 +257,7 @@ export function evaluatePerfBudget(rootDir, config = DEFAULT_PERF_BUDGET_CONFIG)
 
       const ext = path.extname(cleanSrc).toLowerCase();
       if (ext !== '.png') {
-        // Non-PNG local textures (such as .webp) are intentionally supported by parseRig.ts.
+        // Non-PNG local textures (such as .webp) are intentionally supported by banana-live2d-player's parseRig.ts.
         skippedNonPngCount += 1;
         continue;
       }

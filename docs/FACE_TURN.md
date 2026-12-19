@@ -2,7 +2,7 @@
 
 **简体中文** · [English](./FACE_TURN.en.md)
 
-本文说明引擎怎样让转头、抬头、低头看起来像在转一个有体积的头，而不是几张平面图层在互相滑动。代码在 [`src/engine/webglRenderer.ts`](../src/engine/webglRenderer.ts)，最初随 [#253](https://github.com/Misakago/langcore-live2d-studio/pull/253) 合入。
+本文说明引擎怎样让转头、抬头、低头看起来像在转一个有体积的头，而不是几张平面图层在互相滑动。代码位于 [`banana-live2d-player` 的 `src/engine/webglRenderer.ts`](https://github.com/banana-live2d/banana-live2d-player/blob/main/src/engine/webglRenderer.ts)，最初随 [#253](https://github.com/Misakago/langcore-live2d-studio/pull/253) 合入。
 
 ## 原来的问题
 
@@ -71,7 +71,7 @@
 
 15° 转头时两眼间距为 0.86（参考 0.85，投影的早期版本是 0.95）。在 5×5 的转头 × 抬头网格上，眼线角度和参考平均相差 0.66°，之前的刚体球耦合是 3.29°。原来的图层平移没有用同样的方法测过。
 
-对比视频：[`docs/yuhe-head-comparison.mp4`](./yuhe-head-comparison.mp4)。
+对比预览：[`docs/yuhe-head-comparison.webp`](./yuhe-head-comparison.webp)。
 
 ## 给其他角色启用
 
