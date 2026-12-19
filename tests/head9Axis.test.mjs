@@ -465,6 +465,45 @@ test('parser validation aligns with renderer binding eligibility for part and gr
   assert.throws(() => parseRigManifest(userPropRig, 'test-user-prop'));
 });
 
+test('explicit head attachment preserves the head9Axis grid for prop_tophat', () => {
+  const grid = { left: { dx: grid16(-5), dy: grid16(1) } };
+  const rig = sampleRig({ head9Axis: { parts: { prop_tophat: grid } } });
+  const hat = { ...rig.parts[0], id: 'prop_tophat', name: 'Top Hat', group: 'accessory', src: 'parts/tophat.png' };
+  rig.parts.push(hat);
+
+  assert.equal(classifyPartRole(hat).role, PartRole.PROP_FLOAT);
+  assert.throws(
+    () => parseRigManifest(rig, 'test-hat'),
+    /"prop_tophat" in "head9Axis\.parts".*not bound to the head transform/
+  );
+
+  hat.attach = 'head';
+  const migrated = parseRigManifest(rig, 'test-hat');
+  const part = migrated.parts.find((p) => p.id === 'prop_tophat');
+  assert.equal(part?.attach, 'head');
+  assert.equal(classifyPartRole(part).role, PartRole.PROP_HEAD);
+  assert.deepEqual(migrated.head9Axis.parts.prop_tophat, grid);
+});
+
+test('head9Axis accepts a lone prop_sunhat in the accessory group after attachment or renaming', () => {
+  const grid = { right: { dx: grid16(5), dy: grid16(0) } };
+  const parseGroup = (hat) => {
+    const rig = sampleRig({ head9Axis: { groups: { accessory: grid } } });
+    rig.parts.push({ ...rig.parts[0], name: 'Sun Hat', group: 'accessory', src: 'parts/sunhat.png', ...hat });
+    return parseRigManifest(rig, 'test-hat-group');
+  };
+
+  assert.throws(
+    () => parseGroup({ id: 'prop_sunhat' }),
+    /"head9Axis\.groups\.accessory".*no bindable head-attached parts/
+  );
+
+  const attached = parseGroup({ id: 'prop_sunhat', attach: 'head' });
+  assert.deepEqual(attached.head9Axis.groups.accessory, grid);
+  const renamed = parseGroup({ id: 'prop_sun_hat' });
+  assert.deepEqual(renamed.head9Axis.groups.accessory, grid);
+});
+
 test('rig fingerprint encodes head9Axis group exclusions unambiguously for same-pack reloads', () => {
   const makeReloadFixture = (exclude) => {
     const raw = sampleRig({

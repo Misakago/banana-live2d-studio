@@ -53,6 +53,12 @@ Studio는 Cubism SDK 없이 TypeScript + WebGL2로 동작합니다.
 - `parts`: 파츠 ID별로 로컬 `[0, 1] × [0, 1]` UV 공간의 4×4 그리드를 덮어씁니다(머리 부착 파츠만 허용).
 - 각 그룹·파츠는 최대 9개 포즈(`center`, `left`, `right`, `up`, `down`, `upLeft`, `upRight`, `downLeft`, `downRight`)를 `{ dx: number[16], dy: number[16] }`(행 우선 픽셀 오프셋)로 지정합니다. 대각선 4모서리를 생략하면 `gx + gy - g0`로 합성됩니다.
 
+#### 기존 팩의 머리 장식 마이그레이션
+
+[`prop_*` 분류 규칙](../src/engine/partRole.ts)은 이제 `hat`과 `helmet`을 독립된 단어로 인식합니다. `prop_tophat`과 `prop_sunhat`은 기본적으로 공중에 떠다니는 소품으로 분류됩니다. `head9Axis.parts`에서 이 파츠를 직접 참조하거나 `head9Axis.groups`의 특정 그룹에 머리에 바인딩할 수 있는 파츠가 하나도 남지 않으면 팩 전체를 불러올 수 없습니다.
+
+기존 ID와 그리드를 유지하려면 `rig.json`의 `parts` 배열에서 해당 머리 장식에 `"attach": "head"`를 추가하세요. `pack.json`의 `props`만 변경하면 바인딩이 복원되지 않습니다. `prop_sunhat`을 `prop_sun_hat`으로 바꾸고 해당 ID를 참조하는 곳을 모두 수정해도 됩니다.
+
 ### 파츠별 `angleOpacity`와 `zShiftByAngleX`
 
 - `angleOpacity`: `{ x?: AxisRule, y?: AxisRule }`. 각 축에서 `minOpacity`(기본 `0`), `maxOpacity`(기본 `1`), 도(degree) 구간 `fadeInStart`/`fadeInEnd`, `fadeOutStart`/`fadeOutEnd`(일반 범위 `[-30, 30]`)를 지정합니다. 9축이 꺼지면 `(0°, 0°)`에서 평가됩니다.

@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { applyGripOffsetInPlace, gripAxisBreaks, gripWeight, sampleGridInto } from '../src/engine/gripBinding.ts';
+import {
+  applyGripOffsetInPlace,
+  gripAxisBreaks,
+  gripWeight,
+  resolveGripOrder,
+  sampleGridInto,
+} from '../src/engine/gripBinding.ts';
 import { parseRigManifest } from '../src/characters/parseRig.ts';
 
 function grid(x, y, w, h, cols, rows, shift = [0, 0]) {
@@ -110,12 +116,96 @@ test('parseRigManifest accepts a declarative grip and rejects malformed ones', (
   const bounds = { x: 0, y: 0, w: 10, h: 50 };
   assert.throws(() => parse({ ...arm, bounds }, skirt), /outside "arm_R"/);
   assert.throws(() => parse(arm, { ...skirt, bounds }), /outside "skirt_pleated"/);
-  assert.throws(() => parse(arm, skirt, skirt), /one unbound target/);
-  assert.throws(() => parse(arm, { ...skirt, grip: { ...grip, part: 'body' } }, part('body')), /unbound target/);
-  assert.throws(() => parse(arm, { ...skirt, grip: { ...grip, part: 'arm_R' } }), /unbound target/);
+  assert.throws(() => parse(arm, skirt, skirt), /unique target/);
+  // Acyclic multi-hop chain (arm_R -> skirt_pleated -> body) is valid
+  const twoHop = parse(arm, { ...skirt, grip: { ...grip, part: 'body' } }, part('body'));
+  assert.deepEqual(twoHop.parts.find((p) => p.id === 'arm_R').grip, grip);
+  assert.deepEqual(twoHop.parts.find((p) => p.id === 'skirt_pleated').grip, { ...grip, part: 'body' });
+  // 2-cycle and 3-cycle are rejected
+  assert.throws(() => parse(arm, { ...skirt, grip: { ...grip, part: 'arm_R' } }), /grip cycle/i);
+  assert.throws(
+    () =>
+      parse(
+        part('a', { grip: { part: 'b', at: [20, 40] } }),
+        part('b', { grip: { part: 'c', at: [20, 40] } }),
+        part('c', { grip: { part: 'a', at: [20, 40] } })
+      ),
+    /grip cycle/i
+  );
+  // Node feeding into a cycle is also rejected
+  assert.throws(
+    () =>
+      parse(
+        part('tail', { grip: { part: 'a', at: [20, 40] } }),
+        part('a', { grip: { part: 'b', at: [20, 40] } }),
+        part('b', { grip: { part: 'a', at: [20, 40] } })
+      ),
+    /grip cycle/i
+  );
   assert.deepEqual(parse(arm, skirt).parts[0].grip, grip);
   assert.equal(parse(part('arm_R'), skirt).parts[0].grip, undefined);
   assert.notEqual(parse(arm, skirt).contentHash, parse(part('arm_R'), skirt).contentHash);
+});
+
+test('resolveGripOrder orders multi-hop DAG chains target-before-source and rejects cycles', () => {
+  // Child listed before parent (simulating lower zIndex gripping higher zIndex)
+  const nodes = [
+    { id: 'charm', grip: { part: 'hand_prop' } },
+    { id: 'hand_prop', grip: { part: 'skirt_pleated' } },
+    { id: 'sleeve_trim', grip: { part: 'hand_prop' } },
+    { id: 'skirt_pleated' },
+  ];
+  const ordered = resolveGripOrder(nodes).map((n) => n.id);
+  assert.deepEqual(ordered, ['hand_prop', 'charm', 'sleeve_trim']);
+
+  // Simulate multi-hop propagation: skirt shifts by (+14, -6), hand_prop grips skirt, charm grips hand_prop
+  const skirt = grid(0, 0, 100, 100, 2, 2, [14, -6]);
+  const hand = grid(0, 0, 100, 100, 2, 2);
+  const handBase = hand.positions.slice();
+  const charm = grid(0, 0, 100, 100, 2, 2);
+  const charmBase = charm.positions.slice();
+  const meshes = new Map([
+    ['skirt', { grid: skirt, base: skirt.positions, root: [50, 0] }],
+    ['hand', { grid: hand, base: handBase, root: [0, 0], grip: { part: 'skirt', at: [50, 50] } }],
+    ['charm', { grid: charm, base: charmBase, root: [0, 0], grip: { part: 'hand', at: [50, 50] } }],
+  ]);
+  const execOrder = resolveGripOrder([
+    { id: 'charm', grip: meshes.get('charm').grip },
+    { id: 'hand', grip: meshes.get('hand').grip },
+    { id: 'skirt' },
+  ]);
+  const dst = new Float32Array(2);
+  const cur = new Float32Array(2);
+  for (const item of execOrder) {
+    const entry = meshes.get(item.id);
+    const target = meshes.get(item.grip.part);
+    const [gx, gy] = item.grip.at;
+    sampleGridInto(target.grid, gx, gy, dst);
+    sampleGridInto(entry.grid, gx, gy, cur);
+    applyGripOffsetInPlace(
+      entry.grid.positions,
+      entry.base,
+      entry.root[0],
+      entry.root[1],
+      gx,
+      gy,
+      dst[0] - cur[0],
+      dst[1] - cur[1]
+    );
+  }
+  sampleGridInto(charm, 50, 50, cur);
+  sampleGridInto(skirt, 50, 50, dst);
+  assert.ok(Math.abs(cur[0] - dst[0]) < 1e-4 && Math.abs(cur[1] - dst[1]) < 1e-4);
+
+  // Cycle & duplicate target guards
+  assert.throws(
+    () => resolveGripOrder([{ id: 'a', grip: { part: 'b' } }, { id: 'b', grip: { part: 'a' } }]),
+    /grip cycle/i
+  );
+  assert.throws(
+    () => resolveGripOrder([{ id: 'a', grip: { part: 'dup' } }, { id: 'dup' }, { id: 'dup' }]),
+    /unique target/i
+  );
 });
 
 test('packaged grip points lie on both the gripping and target meshes', async (t) => {

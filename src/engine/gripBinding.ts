@@ -97,6 +97,62 @@ export function gripWeight(px: number, py: number, rootX: number, rootY: number,
   return t * t * (3 - 2 * t);
 }
 
+export interface GripOrderNode {
+  readonly id: string;
+  readonly grip?: { readonly part: string };
+}
+
+/**
+ * Validates that grip bindings form an acyclic directed graph over unique target IDs and returns
+ * the gripped nodes ordered target-before-source (topological order).
+ */
+export function resolveGripOrder<T extends GripOrderNode>(parts: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  const duplicateIds = new Set<string>();
+  for (const part of parts) {
+    if (byId.has(part.id)) {
+      duplicateIds.add(part.id);
+    } else {
+      byId.set(part.id, part);
+    }
+  }
+
+  for (const part of parts) {
+    if (!part.grip) continue;
+    const targetId = part.grip.part;
+    if (duplicateIds.has(targetId) || !byId.has(targetId)) {
+      throw new Error(`Invalid grip on "${part.id}": expected one unique target "${targetId}"`);
+    }
+  }
+
+  // 0 = unvisited, 1 = visiting (active stack), 2 = visited
+  const state = new Map<T, 0 | 1 | 2>();
+  const ordered: T[] = [];
+
+  const visit = (node: T): void => {
+    const current = state.get(node) ?? 0;
+    if (current === 2) return;
+    if (current === 1) {
+      throw new Error(`Invalid grip cycle involving "${node.id}"`);
+    }
+    state.set(node, 1);
+    if (node.grip) {
+      const target = byId.get(node.grip.part)!;
+      visit(target);
+      ordered.push(node);
+    }
+    state.set(node, 2);
+  };
+
+  for (const part of parts) {
+    if (part.grip) {
+      visit(part);
+    }
+  }
+
+  return ordered;
+}
+
 /** Adds (dx, dy) to every deformed vertex, weighted by its rest-pose position along root -> grip. */
 export function applyGripOffsetInPlace(
   deformed: Float32Array,
