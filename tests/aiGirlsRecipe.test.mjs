@@ -44,7 +44,9 @@ test('AI Girls can rebuild a complete rig from the distributed parts in an empty
       assert.equal(a.height, b.height, file);
       assert.ok(a.data.equals(b.data), file);
     } else {
-      assert.equal(rebuilt.toString(), source.toString(), file);
+      // Git on Windows (core.autocrlf=true) may check out text files with CRLF.
+      const normalizeLf = (text) => text.replace(/\r\n/g, '\n');
+      assert.equal(normalizeLf(rebuilt.toString('utf8')), normalizeLf(source.toString('utf8')), file);
     }
   }
 });
